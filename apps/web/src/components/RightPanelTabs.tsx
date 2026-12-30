@@ -2016,7 +2016,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       </div>
       <PanelHints
         of="panel"
-        surface={props.surfaces.find(({ id }) => id === props.activeSurfaceId)?.kind ?? null}
+        surface={props.surfaces.find(({ id }) => id === props.activeSurfaceId) ?? null}
+        environmentId={props.environmentId}
       />
     </PreviewPanelShell>
   );

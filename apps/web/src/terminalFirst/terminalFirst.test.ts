@@ -9,6 +9,7 @@ import {
   DIFF_BINDINGS,
   matchVimKeys,
   PANEL_BINDINGS,
+  SUBAGENT_LIST_BINDINGS,
   TYPING_BINDINGS,
   VIM_BINDINGS,
   VIM_GROUP_LABELS,
@@ -21,7 +22,12 @@ const key = (value: string, modifiers: Partial<KeyboardEvent> = {}) =>
 
 describe("vim keymap", () => {
   it("has no binding that another one hides", () => {
-    for (const bindings of [VIM_BINDINGS, TYPING_BINDINGS, [...DIFF_BINDINGS, ...PANEL_BINDINGS]]) {
+    for (const bindings of [
+      VIM_BINDINGS,
+      TYPING_BINDINGS,
+      [...DIFF_BINDINGS, ...PANEL_BINDINGS],
+      [...SUBAGENT_LIST_BINDINGS, ...PANEL_BINDINGS],
+    ]) {
       const keys = bindings.map((binding) => binding.keys);
       expect(new Set(keys).size).toBe(keys.length);
       for (const prefix of keys) {

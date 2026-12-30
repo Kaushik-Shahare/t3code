@@ -94,6 +94,16 @@ The panel on the right:
 | `zM`, `zR`          | Fold or unfold every file                               |
 | `e`                 | Open the file in Neovim, with the cursor on that line   |
 
+Subagents:
+
+| Key                 | Does                                                        |
+| ------------------- | ----------------------------------------------------------- |
+| `Space a a`         | Their list                                                  |
+| `j`, `k`, `gg`, `G` | Move in the list; `J` and `K` scroll                        |
+| `Enter`             | Open one, to see what it is doing; `j` and `k` scroll there |
+| `q`, `Backspace`    | Back to the list, on the same row                           |
+| `h`, `l`            | Fold or unfold a workflow                                   |
+
 Resizing works like tmux, on whatever has the focus. After the first press, repeat the letter alone:
 
 | Key              | Does                                                        |

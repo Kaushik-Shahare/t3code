@@ -1,3 +1,4 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -16,8 +17,10 @@ import {
 } from "../rightPanelStore";
 import type { AppRouter } from "../router";
 import { isInsideKeybindingCapture } from "../shortcuts/dispatcher";
+import { readThreadShell } from "../state/entities";
 import { forcedCommandFor, runAppCommand } from "./forcedCommand";
 import { diffNavigator } from "./diffNavigator";
+import { enterSubagents, moveInSubagents, returnToSubagents } from "./subagentList";
 import { type ResizeDirection, resizeSection } from "./resize";
 import { useTerminalFirstStore } from "./store";
 import { terminalFirstThread } from "./threadBridge";
@@ -25,6 +28,8 @@ import {
   DIFF_BINDINGS,
   matchVimKeys,
   PANEL_BINDINGS,
+  SUBAGENT_BINDINGS,
+  SUBAGENT_LIST_BINDINGS,
   TYPING_BINDINGS,
   VIM_BINDINGS,
   type VimAction,
@@ -313,9 +318,29 @@ function moveFocus(direction: Extract<VimAction, { type: "focus" }>["direction"]
   }
 }
 
+/** On what it is doing, not its message box, so j and k scroll and q goes back. */
+function focusOpenedSubagent(): void {
+  const { activeSurfaceId } = rightPanel();
+  if (!activeSurfaceId?.startsWith("thread:")) return;
+  const threadId = CSS.escape(activeSurfaceId.slice("thread:".length));
+  requestWorkspaceFocus({
+    area: "panel",
+    selector: `[data-side-chat-pane="${threadId}"] ${CONVERSATION}`,
+  });
+}
+
 function changePanel(change: Extract<VimAction, { type: "panel" }>["change"]): void {
   const { threadRef, isOpen, surfaces, activeSurfaceId } = rightPanel();
-  if (!isOpen || !threadRef) return;
+  if (!threadRef) return;
+  if (change === "subagents" || change === "back") {
+    // One you have looked at leaves no tab behind.
+    if (change === "back") runAppCommand("rightPanel.close");
+    useRightPanelStore.getState().open(threadRef, "subagents");
+    if (change === "back") returnToSubagents();
+    else enterSubagents();
+    return;
+  }
+  if (!isOpen) return;
   switch (change) {
     case "close":
       runAppCommand("rightPanel.toggle");
@@ -405,6 +430,10 @@ function runAction(action: VimAction, router: AppRouter): void {
     case "diff":
       diffNavigator.current?.(action.move);
       return;
+    case "subagent":
+      moveInSubagents(action.move);
+      if (action.move === "open" || action.move === "unfold") focusOpenedSubagent();
+      return;
     case "normal":
       enterNormalMode();
       return;
@@ -428,12 +457,24 @@ function appOwnsKey(event: KeyboardEvent): boolean {
   return event.key !== " " && letters?.toLowerCase().includes(event.key.toLowerCase()) === true;
 }
 
+/** Whether the open thread tab is a Claude split. The others are subagents. */
+function sideChatOpen(): boolean {
+  const { threadRef, surfaces, activeSurfaceId } = rightPanel();
+  const surface = surfaces.find(({ id }) => id === activeSurfaceId);
+  if (!threadRef || surface?.kind !== "thread") return false;
+  const shell = readThreadShell(scopeThreadRef(threadRef.environmentId, surface.threadId));
+  return shell?.lineage.sideChat === true;
+}
+
 /** Most specific first: a diff's keys, any panel's, then the ones that work everywhere. */
 function normalBindings(): readonly VimBinding[] {
   if (!inPanel()) return VIM_BINDINGS;
   const { byThreadKey } = useRightPanelStore.getState();
   const kind = selectActiveRightPanel(byThreadKey, rightPanel().threadRef);
   if (kind === "diff") return [...DIFF_BINDINGS, ...PANEL_BINDINGS, ...VIM_BINDINGS];
+  if (kind === "subagents") return [...SUBAGENT_LIST_BINDINGS, ...PANEL_BINDINGS, ...VIM_BINDINGS];
+  if (kind === "linked-thread" || (kind === "thread" && !sideChatOpen()))
+    return [...SUBAGENT_BINDINGS, ...PANEL_BINDINGS, ...VIM_BINDINGS];
   return kind === "thread" ? VIM_BINDINGS : [...PANEL_BINDINGS, ...VIM_BINDINGS];
 }
 
@@ -513,7 +554,7 @@ export function installVimMode(router: AppRouter): () => void {
         ? repeated
         : matchVimKeys([...pendingKeys, token], bindings);
     // Text, and Enter on whatever has focus.
-    if (leading && match.type === "none" && (typing || token === "<CR>")) return;
+    if (leading && match.type === "none" && (typing || ["<CR>", "<BS>"].includes(token))) return;
     // Alone, Ctrl+K keeps deleting to the end of the line.
     if (typing && token === "<C-k>" && leading && !splitBeside(-1)) return;
     if (match.type === "match" && match.binding.action.type === "pass") {
@@ -535,7 +576,8 @@ export function installVimMode(router: AppRouter): () => void {
     consume(event);
     setPending([]);
     const { action } = match.binding;
-    if (event.repeat && !["scroll", "diff", "resize"].includes(action.type)) return;
+    if (event.repeat && !["scroll", "diff", "resize", "subagent"].includes(action.type)) return;
+    if (event.repeat && token === "<CR>") return;
     resizeRepeatUntil = action.type === "resize" ? Date.now() + RESIZE_REPEAT_MS : 0;
     runAction(action, router);
   };

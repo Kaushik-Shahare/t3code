@@ -411,3 +411,13 @@ html[data-terminal-first] [data-preview-panel-mode="inline"] > [role="separator"
 html[data-terminal-first] [data-preview-panel-mode="inline"] > [role="separator"] > span {
   left: 5px;
 }
+
+/* The cursor in the list of subagents. */
+html[data-terminal-first]
+  :is(div:has(> [data-tf-subagent]:focus), button[data-tf-subagent][aria-expanded]:focus) {
+  background: #1f4c73;
+}
+html[data-terminal-first] [data-tf-subagent]:focus {
+  outline: none;
+  box-shadow: none;
+}

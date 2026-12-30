@@ -103,6 +103,7 @@ const HOVER_HIDE_CLASS =
   "transition-opacity group-hover/subagent-row:opacity-0 group-has-[[data-subagent-action]:focus-visible]/subagent-row:opacity-0 pointer-coarse:opacity-0";
 const TRIGGER_CLASS =
   "flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70";
+const STATIC_CLASS = "flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none";
 
 interface PanelCtxValue {
   readonly threadRef: ScopedThreadRef;
@@ -239,6 +240,7 @@ function SubagentRowTrailing(props: {
 
 function SubagentRowLayout(props: {
   readonly rowId?: string;
+  readonly cursorKey: string;
   readonly depth: number;
   readonly rail?: boolean;
   readonly avatar: ReactNode;
@@ -316,9 +318,14 @@ function SubagentRowLayout(props: {
             delay={300}
             render={
               props.triggerProps ? (
-                <button type="button" {...props.triggerProps} className={TRIGGER_CLASS} />
+                <button
+                  type="button"
+                  data-tf-subagent={props.cursorKey}
+                  {...props.triggerProps}
+                  className={TRIGGER_CLASS}
+                />
               ) : (
-                <div className="flex min-w-0 flex-1 items-center gap-2.5 text-left" />
+                <div data-tf-subagent={props.cursorKey} tabIndex={-1} className={STATIC_CLASS} />
               )
             }
           >
@@ -327,11 +334,18 @@ function SubagentRowLayout(props: {
           {props.tooltip}
         </Tooltip>
       ) : props.triggerProps ? (
-        <button type="button" {...props.triggerProps} className={TRIGGER_CLASS}>
+        <button
+          type="button"
+          data-tf-subagent={props.cursorKey}
+          {...props.triggerProps}
+          className={TRIGGER_CLASS}
+        >
           {body}
         </button>
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 text-left">{body}</div>
+        <div data-tf-subagent={props.cursorKey} tabIndex={-1} className={STATIC_CLASS}>
+          {body}
+        </div>
       )}
       {props.endAccessory}
       {props.actions ? (
@@ -391,6 +405,7 @@ function RemoteSubagentRow(props: {
     <div role="listitem">
       <SubagentRowLayout
         rowId={row.key}
+        cursorKey={row.key}
         depth={row.depth}
         avatar={
           <EnvironmentSubagentAvatar
@@ -555,6 +570,7 @@ function SubagentRowItem(props: {
           <Fragment key={member.id}>
             <div role="listitem">
               <SubagentRowLayout
+                cursorKey={member.id}
                 depth={depth + 1}
                 rail
                 avatar={
@@ -638,6 +654,7 @@ function SubagentRowItem(props: {
     <div role="listitem">
       <SubagentRowLayout
         rowId={childThreadId ?? row.key}
+        cursorKey={row.key}
         depth={depth}
         avatar={
           providerInstanceId ? (
@@ -803,6 +820,7 @@ function SubagentRowItem(props: {
               <div key={phase.index} className="flex flex-col">
                 <button
                   type="button"
+                  data-tf-subagent={`${row.key}:${phase.index}`}
                   aria-expanded={isOpen}
                   onClick={() => ctx.setPhaseOpen(row.key, phase.index, !isOpen)}
                   style={{ paddingLeft: `${0.5 + Math.min(depth + 1, 3) * 1.25}rem` }}
@@ -1023,7 +1041,11 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           stopTarget: (stopKey, target) => void stopTarget(stopKey, target),
         }}
       >
-        <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">
+        <div
+          data-testid="thread-subagents-panel"
+          data-tf-subagents=""
+          className="flex h-full min-h-0 flex-col"
+        >
           <ScrollArea scrollFade className="min-h-0 flex-1">
             <div
               ref={(node) =>

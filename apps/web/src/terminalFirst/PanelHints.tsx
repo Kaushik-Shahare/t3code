@@ -1,6 +1,9 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { msg, useGT, useMessages } from "gt-react";
 
-import type { RightPanelKind } from "../rightPanelStore";
+import type { RightPanelKind, RightPanelSurface } from "../rightPanelStore";
+import { useQuietThreadShell } from "../state/entities";
 import { useTerminalFirstStore } from "./store";
 
 type Hint = readonly [keys: string, label: string];
@@ -55,6 +58,13 @@ const PANEL_HINTS: Partial<Record<RightPanelKind, readonly Hint[]>> = {
     ["z R", msg("unfold all")],
     ...TABS,
   ],
+  subagents: [
+    ["j k", msg("subagent")],
+    ["⏎", msg("open")],
+    ["J K", msg("scroll")],
+    ["h l", msg("fold")],
+    ...TABS,
+  ],
   thread: [
     ["^a %", msg("another split")],
     ["^a x", msg("close split")],
@@ -73,20 +83,41 @@ const PANEL_HINTS: Partial<Record<RightPanelKind, readonly Hint[]>> = {
   terminal: TERMINAL.slice(-2),
 };
 
+const SUBAGENT: readonly Hint[] = [
+  ["q", msg("back to subagents")],
+  ["j k", msg("scroll")],
+  ["] ]", msg("next prompt")],
+  ["H L", msg("tabs")],
+  ["^a z", msg("zoom")],
+  ["^h", msg("main chat")],
+];
+
 /** The keys worth knowing for one section, always on its bottom edge. */
 export function PanelHints(props: {
   readonly of: keyof typeof HINTS | "panel";
-  readonly surface?: RightPanelKind | null;
+  readonly surface?: RightPanelSurface | null;
+  readonly environmentId?: EnvironmentId | null;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const { surface, environmentId } = props;
+  const shell = useQuietThreadShell(
+    surface?.kind === "thread" && environmentId
+      ? scopeThreadRef(environmentId, surface.threadId)
+      : null,
+  );
+  const subagent =
+    surface?.kind === "linked-thread" ||
+    (surface?.kind === "thread" && shell?.lineage.sideChat !== true);
   const shown = useTerminalFirstStore(({ hints, vim }) => hints && vim);
   if (!shown) return null;
   const hints =
     props.of !== "panel"
       ? HINTS[props.of]
-      : props.surface
-        ? (PANEL_HINTS[props.surface] ?? TABS)
+      : surface
+        ? subagent
+          ? SUBAGENT
+          : (PANEL_HINTS[surface.kind] ?? TABS)
         : ([["q", msg("close panel")]] satisfies readonly Hint[]);
   return (
     <div data-tf-hints role="note" aria-label={gt`Shortcuts`}>

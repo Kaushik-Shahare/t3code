@@ -2,6 +2,7 @@ import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
 
 import type { DiffMove } from "./diffNavigator";
 import type { ResizeDirection } from "./resize";
+import type { SubagentMove } from "./subagentList";
 import type { TmuxKey } from "./tmux";
 
 export type VimAction =
@@ -34,10 +35,11 @@ export type VimAction =
   | { readonly type: "split"; readonly key: "split-right" | "split-down" }
   | {
       readonly type: "panel";
-      readonly change: "close" | "close-tab" | "zoom" | "next" | "previous";
+      readonly change: "close" | "close-tab" | "zoom" | "next" | "previous" | "subagents" | "back";
     }
   | { readonly type: "resize"; readonly direction: ResizeDirection }
   | { readonly type: "diff"; readonly move: DiffMove }
+  | { readonly type: "subagent"; readonly move: SubagentMove }
   | { readonly type: "normal" }
   /** Leaves the key to the focused field. */
   | { readonly type: "pass" }
@@ -137,6 +139,29 @@ export const DIFF_BINDINGS: readonly VimBinding[] = [
   diff("e", "Open this line in Neovim", { type: "open" }),
 ];
 
+const subagent = (key: string, label: string, move: SubagentMove): VimBinding =>
+  act(key, label, { type: "subagent", move });
+
+/** Only with the list of subagents focused. */
+export const SUBAGENT_LIST_BINDINGS: readonly VimBinding[] = [
+  subagent("j", "Next subagent", "next"),
+  subagent("k", "Previous subagent", "previous"),
+  act("J", "Scroll down", { type: "scroll", amount: "line", direction: 1 }),
+  act("K", "Scroll up", { type: "scroll", amount: "line", direction: -1 }),
+  subagent("g g", "First subagent", "first"),
+  subagent("G", "Last subagent", "last"),
+  subagent("<CR>", "Open subagent", "open"),
+  subagent("o", "Open subagent", "open"),
+  subagent("l", "Unfold workflow, or open", "unfold"),
+  subagent("h", "Fold workflow", "fold"),
+];
+
+/** Only with one subagent open in the panel. */
+export const SUBAGENT_BINDINGS: readonly VimBinding[] = [
+  act("q", "Back to subagents", { type: "panel", change: "back" }),
+  act("<BS>", "Back to subagents", { type: "panel", change: "back" }),
+];
+
 /** Leader follows AstroNvim's mnemonics where T3 Code has an equivalent. */
 export const VIM_BINDINGS: readonly VimBinding[] = [
   ...PREFIX_BINDINGS,
@@ -214,6 +239,7 @@ export const VIM_BINDINGS: readonly VimBinding[] = [
   command("<Space> a e", "composer.effort", "Effort"),
   command("<Space> a p", "composer.mode", "Permissions"),
   command("<Space> a s", "thread.stop", "Stop"),
+  act("<Space> a a", "Subagents", { type: "panel", change: "subagents" }),
   command("<Space> a u", "usage.open", "Usage"),
   act("<Space> a w", "Workflows", { type: "navigate", to: "/workflows" }),
 
@@ -240,6 +266,7 @@ export function vimToken(
 ): string | null {
   if (event.altKey || event.metaKey) return null;
   if (event.key === "Enter" && !event.ctrlKey) return "<CR>";
+  if (event.key === "Backspace" && !event.ctrlKey) return "<BS>";
   if (event.key.length !== 1) return null;
   if (event.ctrlKey) return `<C-${event.key.toLowerCase()}>`;
   return event.key === " " ? "<Space>" : event.key;
