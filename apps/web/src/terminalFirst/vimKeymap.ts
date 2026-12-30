@@ -35,7 +35,15 @@ export type VimAction =
   | { readonly type: "split"; readonly key: "split-right" | "split-down" }
   | {
       readonly type: "panel";
-      readonly change: "close" | "close-tab" | "zoom" | "next" | "previous" | "subagents" | "back";
+      readonly change:
+        | "close"
+        | "close-tab"
+        | "zoom"
+        | "next"
+        | "previous"
+        | "enter"
+        | "subagents"
+        | "back";
     }
   | { readonly type: "resize"; readonly direction: ResizeDirection }
   | { readonly type: "diff"; readonly move: DiffMove }
@@ -105,11 +113,28 @@ export const TYPING_BINDINGS: readonly VimBinding[] = [
   act("<C-l>", "Focus right", { type: "focus", direction: "right" }),
 ];
 
-/** Only with the right panel focused; they win over the keys below. */
-export const PANEL_BINDINGS: readonly VimBinding[] = [
-  act("q", "Close panel", { type: "panel", change: "close" }),
+/**
+ * lazygit's and lazysql's tab keys, for whatever the right panel shows. They win over the keys
+ * below, so a bracket never waits for a second one there.
+ */
+export const TAB_BINDINGS: readonly VimBinding[] = [
+  act("]", "Next panel tab", { type: "panel", change: "next" }),
+  act("[", "Previous panel tab", { type: "panel", change: "previous" }),
   act("L", "Next panel tab", { type: "panel", change: "next" }),
   act("H", "Previous panel tab", { type: "panel", change: "previous" }),
+];
+
+/** Only with the right panel focused. */
+export const PANEL_BINDINGS: readonly VimBinding[] = [
+  act("q", "Close panel", { type: "panel", change: "close" }),
+  ...TAB_BINDINGS,
+];
+
+/** Only with a terminal or web page in the panel, whose tab does not take the keyboard itself. */
+export const PANEL_PAGE_BINDINGS: readonly VimBinding[] = [
+  act("i", "Type in it", { type: "panel", change: "enter" }),
+  act("a", "Type in it", { type: "panel", change: "enter" }),
+  act("<CR>", "Type in it", { type: "panel", change: "enter" }),
 ];
 
 const diff = (key: string, label: string, move: DiffMove): VimBinding =>
@@ -123,10 +148,10 @@ export const DIFF_BINDINGS: readonly VimBinding[] = [
   act("K", "Scroll up", { type: "scroll", amount: "line", direction: -1 }),
   diff("g g", "First file", { type: "end", direction: -1 }),
   diff("G", "Last line", { type: "end", direction: 1 }),
-  diff("] f", "Next file", { type: "file", direction: 1 }),
-  diff("[ f", "Previous file", { type: "file", direction: -1 }),
-  diff("] c", "Next change", { type: "change", direction: 1 }),
-  diff("[ c", "Previous change", { type: "change", direction: -1 }),
+  diff(")", "Next file", { type: "file", direction: 1 }),
+  diff("(", "Previous file", { type: "file", direction: -1 }),
+  diff("}", "Next change", { type: "change", direction: 1 }),
+  diff("{", "Previous change", { type: "change", direction: -1 }),
   diff("o", "Fold or unfold file", { type: "fold", change: "toggle" }),
   diff("<CR>", "Fold or unfold file", { type: "fold", change: "toggle" }),
   diff("z a", "Fold or unfold file", { type: "fold", change: "toggle" }),
@@ -187,6 +212,8 @@ export const VIM_BINDINGS: readonly VimBinding[] = [
   command("[ b", "thread.previous", "Previous thread"),
   command("] ]", "thread.nextTurn", "Next prompt"),
   command("[ [", "thread.previousTurn", "Previous prompt"),
+  command("}", "thread.nextTurn", "Next prompt"),
+  command("{", "thread.previousTurn", "Previous prompt"),
   tmux("] t", "next-window", "Next tmux window"),
   tmux("[ t", "previous-window", "Previous tmux window"),
   command("<C-o>", "navigation.back", "Back"),

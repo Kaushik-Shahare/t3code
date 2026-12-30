@@ -4,9 +4,13 @@ const LIST = "[data-tf-subagents]";
 const ROW = "[data-tf-subagent]";
 const VIEWPORT = '[data-slot="scroll-area-viewport"]';
 
+/** The row the cursor was last on, and how far down the list it was. */
+const last = { key: "", scrollTop: 0 };
+
 function select(row: HTMLElement | undefined, viewport: HTMLElement | null): void {
   if (!row) return;
   row.focus({ preventScroll: true });
+  last.key = row.dataset.tfSubagent ?? "";
   if (!viewport) return;
   // Keeps the next row in sight.
   const margin = row.offsetHeight;
@@ -14,10 +18,8 @@ function select(row: HTMLElement | undefined, viewport: HTMLElement | null): voi
   const { top, bottom } = row.getBoundingClientRect();
   if (top - margin < box.top) viewport.scrollTop -= box.top - top + margin;
   else if (bottom + margin > box.bottom) viewport.scrollTop += bottom - box.bottom + margin;
+  last.scrollTop = viewport.scrollTop;
 }
-
-/** The row last opened, and how far down the list it was. */
-const opened = { key: "", scrollTop: 0 };
 
 function focusRow(match: (rows: readonly HTMLElement[]) => HTMLElement | undefined): void {
   const until = performance.now() + 1_500;
@@ -38,12 +40,12 @@ export function enterSubagents(): void {
   focusRow((rows) => rows[0]);
 }
 
-/** Back to the row that was opened. The list starts again at its top, without rows further down. */
+/** Back to the row the cursor was on. The list starts again at its top, without rows further down. */
 export function returnToSubagents(): void {
   focusRow((rows) => {
-    const row = rows.find(({ dataset }) => dataset.tfSubagent === opened.key);
-    if (!row) rows[0]?.closest(VIEWPORT)?.scrollTo({ top: opened.scrollTop });
-    return row;
+    const row = rows.find(({ dataset }) => dataset.tfSubagent === last.key);
+    if (!row) rows[0]?.closest(VIEWPORT)?.scrollTo({ top: last.scrollTop });
+    return row ?? (last.key === "" ? rows[0] : undefined);
   });
 }
 
@@ -85,8 +87,8 @@ export function moveInSubagents(move: SubagentMove): void {
     if (fold && !folded) fold.click();
   } else if (fold && folded && (move === "unfold" || !current.matches("button"))) fold.click();
   else {
-    opened.key = current.dataset.tfSubagent ?? "";
-    opened.scrollTop = viewport?.scrollTop ?? 0;
+    last.key = current.dataset.tfSubagent ?? "";
+    last.scrollTop = viewport?.scrollTop ?? 0;
     current.click();
   }
 }

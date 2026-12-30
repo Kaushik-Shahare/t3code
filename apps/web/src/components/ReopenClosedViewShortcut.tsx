@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
 import type { OrchestrationV2ThreadFamily } from "@t3tools/contracts/orchestrationV2";
 import { linkOptions, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
@@ -80,6 +81,17 @@ const PREVIEW_FORWARDED_COMMANDS = [
   "preview.resetZoom",
   "preview.find",
 ] as const;
+
+/** Vim mode's panel tab keys, whatever else the user bound to these commands. */
+const PANEL_TAB_SHORTCUTS = (
+  [
+    ["thread.next", "mod+shift+]"],
+    ["thread.previous", "mod+shift+["],
+  ] as const
+).flatMap(([command, keys]) => {
+  const shortcut = parseKeybindingShortcut(keys);
+  return shortcut ? [{ command, shortcut }] : [];
+});
 
 const isGlobalPullRequests = (ref: ScopedThreadRef) =>
   scopedThreadKey(ref) === scopedThreadKey(PULL_REQUESTS_PANEL_REF);
@@ -432,14 +444,15 @@ export function ReopenClosedViewShortcut() {
       ...PREVIEW_FORWARDED_COMMANDS,
     ];
     void preview
-      .setForwardedShortcuts(
-        commands.flatMap((command) =>
+      .setForwardedShortcuts([
+        ...commands.flatMap((command) =>
           effectiveShortcutsForCommand(keybindings, command, options).map((shortcut) => ({
             command,
             shortcut,
           })),
         ),
-      )
+        ...PANEL_TAB_SHORTCUTS,
+      ])
       .catch(() => undefined);
     return () => {
       void preview.setForwardedShortcuts([]).catch(() => undefined);

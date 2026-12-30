@@ -8,7 +8,7 @@ import {
 } from "../components/chat/composerFocusRedirect";
 import { isEditableFocused } from "../lib/editableFocus";
 import { FILE_PREVIEW_DIALOG_ID } from "../lib/previewFocus";
-import { requestWorkspaceFocus } from "../lib/workspaceFocus";
+import { cancelWorkspaceFocusRequest, requestWorkspaceFocus } from "../lib/workspaceFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import {
   selectActiveRightPanel,
@@ -16,7 +16,10 @@ import {
   useRightPanelStore,
 } from "../rightPanelStore";
 import type { AppRouter } from "../router";
-import { isInsideKeybindingCapture } from "../shortcuts/dispatcher";
+import { dockFloatingPreviewInPanel } from "../components/preview/agentOpenedPreviews";
+import { focusActivePanelTerminal } from "../lib/terminalFocus";
+import { setActivePreviewTab } from "../previewStateStore";
+import { isInsideKeybindingCapture, registerMenuAction } from "../shortcuts/dispatcher";
 import { readThreadShell } from "../state/entities";
 import { forcedCommandFor, runAppCommand } from "./forcedCommand";
 import { diffNavigator } from "./diffNavigator";
@@ -28,8 +31,10 @@ import {
   DIFF_BINDINGS,
   matchVimKeys,
   PANEL_BINDINGS,
+  PANEL_PAGE_BINDINGS,
   SUBAGENT_BINDINGS,
   SUBAGENT_LIST_BINDINGS,
+  TAB_BINDINGS,
   TYPING_BINDINGS,
   VIM_BINDINGS,
   type VimAction,
@@ -329,8 +334,53 @@ function focusOpenedSubagent(): void {
   });
 }
 
-function changePanel(change: Extract<VimAction, { type: "panel" }>["change"]): void {
+const webPageFocused = () => document.activeElement?.tagName === "WEBVIEW";
+
+/** Puts the keyboard in the terminal or web page the panel shows. */
+function enterPanelPage(): void {
+  const { threadRef } = rightPanel();
+  if (!threadRef) return;
+  focusActivePanelTerminal(threadRef);
+  const tabId = document
+    .querySelector("[data-browser-surface-slot][data-browser-surface-visible]")
+    ?.getAttribute("data-browser-surface-slot");
+  if (!tabId) return;
+  document
+    .querySelector<HTMLElement>(`[data-preview-viewport="${CSS.escape(tabId)}"] webview`)
+    ?.focus();
+}
+
+/**
+ * Shows the next tab of the open panel. From outside the panel the focus stays where it is. Inside,
+ * a tab never takes the keyboard unless you were already typing, so the same key can move on.
+ */
+function switchPanelTab(direction: 1 | -1): boolean {
   const { threadRef, isOpen, surfaces, activeSurfaceId } = rightPanel();
+  const at = surfaces.findIndex(({ id }) => id === activeSurfaceId);
+  const next = surfaces.at((at + direction) % surfaces.length);
+  if (!threadRef || !isOpen || !next) return false;
+  const inside = inPanel() || webPageFocused();
+  const typing = readVimMode() !== "normal";
+  useRightPanelStore.getState().activateSurface(threadRef, next.id);
+  dockFloatingPreviewInPanel(threadRef);
+  if (next.kind === "preview" && next.resourceId) setActivePreviewTab(threadRef, next.resourceId);
+  // Showing a tab asks for the focus to follow, into a terminal or a search field if it has one.
+  cancelWorkspaceFocusRequest();
+  if (!inside) return true;
+  if (typing && next.kind === "terminal") focusActivePanelTerminal(threadRef);
+  else if (typing && sideChatOpen()) focusActiveSplit(threadRef);
+  else {
+    document
+      .querySelector<HTMLElement>('[data-workspace-area="panel"]')
+      ?.focus({ preventScroll: true });
+    if (next.kind === "subagents") returnToSubagents();
+    else focusOpenedSubagent();
+  }
+  return true;
+}
+
+function changePanel(change: Extract<VimAction, { type: "panel" }>["change"]): void {
+  const { threadRef, isOpen } = rightPanel();
   if (!threadRef) return;
   if (change === "subagents" || change === "back") {
     // One you have looked at leaves no tab behind.
@@ -353,13 +403,11 @@ function changePanel(change: Extract<VimAction, { type: "panel" }>["change"]): v
       runAppCommand("rightPanel.toggleMaximized");
       return;
     case "next":
-    case "previous": {
-      const at = surfaces.findIndex(({ id }) => id === activeSurfaceId);
-      const next = surfaces.at((at + (change === "next" ? 1 : -1)) % surfaces.length);
-      if (!next) return;
-      useRightPanelStore.getState().activateSurface(threadRef, next.id);
-      requestWorkspaceFocus({ area: "panel" });
-    }
+    case "previous":
+      switchPanelTab(change === "next" ? 1 : -1);
+      return;
+    case "enter":
+      enterPanelPage();
   }
 }
 
@@ -475,7 +523,10 @@ function normalBindings(): readonly VimBinding[] {
   if (kind === "subagents") return [...SUBAGENT_LIST_BINDINGS, ...PANEL_BINDINGS, ...VIM_BINDINGS];
   if (kind === "linked-thread" || (kind === "thread" && !sideChatOpen()))
     return [...SUBAGENT_BINDINGS, ...PANEL_BINDINGS, ...VIM_BINDINGS];
-  return kind === "thread" ? VIM_BINDINGS : [...PANEL_BINDINGS, ...VIM_BINDINGS];
+  if (kind === "thread") return [...TAB_BINDINGS, ...VIM_BINDINGS];
+  if (kind === "terminal" || kind === "preview")
+    return [...PANEL_PAGE_BINDINGS, ...PANEL_BINDINGS, ...VIM_BINDINGS];
+  return [...PANEL_BINDINGS, ...VIM_BINDINGS];
 }
 
 const RESIZE_REPEAT_MS = 700;
@@ -516,10 +567,23 @@ export function installVimMode(router: AppRouter): () => void {
       if (!event.repeat) toggleTerminalFocus();
       return;
     }
+    // iTerm2's and Safari's tab keys, wherever the keyboard is. With no panel they switch threads.
+    if (
+      event.metaKey &&
+      event.shiftKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      (event.code === "BracketRight" || event.code === "BracketLeft") &&
+      document.querySelector("[data-app-modal]") === null &&
+      switchPanelTab(event.code === "BracketRight" ? 1 : -1)
+    ) {
+      consume(event);
+      setPending([]);
+      return;
+    }
     if (readVimMode() === "terminal") lastTerminalKeyAt = Date.now();
     const pageHasKeys =
-      document.activeElement?.tagName === "WEBVIEW" ||
-      document.getElementById(FILE_PREVIEW_DIALOG_ID) !== null;
+      webPageFocused() || document.getElementById(FILE_PREVIEW_DIALOG_ID) !== null;
     const mode = readVimMode();
     const typing = mode === "insert" && focusedArea() === "composer";
     if (pageHasKeys || (mode !== "normal" && !typing)) {
@@ -602,11 +666,20 @@ export function installVimMode(router: AppRouter): () => void {
   };
   applyLayout();
   const stopLayout = useTerminalFirstStore.subscribe(applyLayout);
+  // The desktop app sends the same keys here while a web page has the keyboard.
+  const menuActions = ([1, -1] as const).map((direction) => {
+    const command = direction === 1 ? "thread.next" : "thread.previous";
+    return registerMenuAction(command, () => {
+      if (!useTerminalFirstStore.getState().vim || !switchPanelTab(direction))
+        runAppCommand(command);
+    });
+  });
   window.addEventListener("keydown", onKeyDownCapture, true);
   window.addEventListener("keyup", onKeyUpCapture, true);
   window.addEventListener("keydown", onKeyDown);
   return () => {
     stopLayout();
+    for (const unregister of menuActions) unregister();
     window.removeEventListener("keydown", onKeyDownCapture, true);
     window.removeEventListener("keyup", onKeyUpCapture, true);
     window.removeEventListener("keydown", onKeyDown);

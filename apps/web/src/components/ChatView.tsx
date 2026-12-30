@@ -482,6 +482,7 @@ import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { TerminalFirstStatusLine } from "../terminalFirst/StatusLine";
+import { useTerminalFirstStore } from "../terminalFirst/store";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
@@ -2674,6 +2675,9 @@ export default function ChatView(props: ChatViewProps) {
           // restores the old one, which still yields to the composer.
           const active = doc.activeElement;
           if (active !== focusedOnBlur && active?.matches(":focus-visible")) return;
+          // With vim keys, coming back from another window or a web page stays in normal mode.
+          if (useTerminalFirstStore.getState().vim && active?.closest("[data-workspace-area]"))
+            return;
           if (
             !isInSideChatPane(doc.activeElement) &&
             shouldRefocusComposerOnWindowFocus(doc.activeElement, doc.getSelection())

@@ -483,6 +483,7 @@ export function createWorkspaceFocusController(doc: Document) {
     },
     focus,
     request,
+    cancel: cancelRequest,
     dispose: () => {
       cancelBusyRecovery();
       cancelRequest();
@@ -552,6 +553,11 @@ export function moveWorkspaceFocus(direction: 1 | -1, fromArea?: string, doc?: D
 export function requestWorkspaceFocus(target: WorkspaceFocusTarget, doc?: Document) {
   focusRequestVersion++;
   controllerOf(doc)?.request(target);
+}
+
+/** Drops the last request, for a caller that places the focus itself. */
+export function cancelWorkspaceFocusRequest() {
+  controllerOf()?.cancel();
 }
 
 export function requestWorkspaceContentFocus(doc?: Document) {

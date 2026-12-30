@@ -66,33 +66,38 @@ allow usage access.
 
 Each section lists its own keys on its bottom edge. `Space ?` hides or shows them.
 
-| Key                      | Does                                                             |
-| ------------------------ | ---------------------------------------------------------------- |
-| `Esc`, `i`               | Leave or enter the message box                                   |
-| `Cmd+;`                  | Between the terminal and normal mode                             |
-| `Ctrl+h/j/k/l`           | Between nvim splits, tmux panes, and the app's sidebar and panel |
-| `Space e`, `Space o`     | Open or close the sidebar; move in or out of it                  |
-| `j k h l`, `Enter`       | Move in the sidebar; open a thread                               |
-| `gt gT`, `[[ ]]`, `gg G` | Threads, prompts, top and bottom                                 |
-| `Space` and wait         | Shows every other key: git, find, agent, hosts, tmux             |
-| `C-a` and wait           | Shows the window and split keys                                  |
+| Key                    | Does                                                             |
+| ---------------------- | ---------------------------------------------------------------- |
+| `Esc`, `i`             | Leave or enter the message box                                   |
+| `Cmd+;`                | Between the terminal and normal mode                             |
+| `Ctrl+h/j/k/l`         | Between nvim splits, tmux panes, and the app's sidebar and panel |
+| `Space e`, `Space o`   | Open or close the sidebar; move in or out of it                  |
+| `j k h l`, `Enter`     | Move in the sidebar; open a thread                               |
+| `gt gT`, `{ }`, `gg G` | Threads, prompts, top and bottom                                 |
+| `Space` and wait       | Shows every other key: git, find, agent, hosts, tmux             |
+| `C-a` and wait         | Shows the window and split keys                                  |
 
 The panel on the right:
 
 | Key                 | Does                                                    |
 | ------------------- | ------------------------------------------------------- |
 | `Ctrl+l`, `Ctrl+h`  | Open it or move into it; back to the chat               |
-| `H`, `L`, `q`       | Previous tab, next tab, close the panel                 |
+| `[`, `]`            | Previous and next tab, as in lazygit and lazysql        |
+| `Cmd+Shift+[ ]`     | The same from anywhere, also while you type             |
+| `i`, `Enter`        | Type in the terminal or web page of the open tab        |
+| `q`                 | Close the panel                                         |
 | `Space g d`         | Diff                                                    |
 | `Space p`           | T3's browser, also the Browser button and `Cmd+Shift+J` |
 | `Space i`           | Thread details                                          |
 | `j`, `k`            | Next and previous line in the diff                      |
 | `J`, `K`            | Scroll                                                  |
-| `]f`, `[f`          | Next and previous file                                  |
-| `]c`, `[c`          | Next and previous change                                |
+| `{`, `}`            | Previous and next change                                |
+| `(`, `)`            | Previous and next file                                  |
 | `o`, `Enter`, `h l` | Fold or unfold the file                                 |
 | `zM`, `zR`          | Fold or unfold every file                               |
 | `e`                 | Open the file in Neovim, with the cursor on that line   |
+
+`Cmd+Shift+[ ]` switches threads while the panel is closed. `Cmd+1` to `Cmd+9` and `Ctrl+Tab` always do.
 
 Subagents:
 

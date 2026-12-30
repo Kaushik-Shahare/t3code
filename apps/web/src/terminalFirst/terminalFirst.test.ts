@@ -9,7 +9,9 @@ import {
   DIFF_BINDINGS,
   matchVimKeys,
   PANEL_BINDINGS,
+  PANEL_PAGE_BINDINGS,
   SUBAGENT_LIST_BINDINGS,
+  TAB_BINDINGS,
   TYPING_BINDINGS,
   VIM_BINDINGS,
   VIM_GROUP_LABELS,
@@ -27,6 +29,7 @@ describe("vim keymap", () => {
       TYPING_BINDINGS,
       [...DIFF_BINDINGS, ...PANEL_BINDINGS],
       [...SUBAGENT_LIST_BINDINGS, ...PANEL_BINDINGS],
+      [...PANEL_PAGE_BINDINGS, ...PANEL_BINDINGS],
     ]) {
       const keys = bindings.map((binding) => binding.keys);
       expect(new Set(keys).size).toBe(keys.length);
@@ -53,6 +56,20 @@ describe("vim keymap", () => {
       binding: { action: { type: "navigate", to: "/pull-requests" } },
     });
     expect(matchVimKeys(["<Space>", "g", "q"]).type).toBe("none");
+  });
+
+  it("switches panel tabs with one bracket, which the chat keeps for two-key motions", () => {
+    for (const bindings of [
+      [...DIFF_BINDINGS, ...PANEL_BINDINGS, ...VIM_BINDINGS],
+      [...SUBAGENT_LIST_BINDINGS, ...PANEL_BINDINGS, ...VIM_BINDINGS],
+      [...TAB_BINDINGS, ...VIM_BINDINGS],
+    ]) {
+      expect(matchVimKeys(["]"], bindings)).toMatchObject({
+        type: "match",
+        binding: { action: { type: "panel", change: "next" } },
+      });
+    }
+    expect(matchVimKeys(["]"]).type).toBe("pending");
   });
 
   it("leaves Cmd and Option chords and named keys to the app", () => {

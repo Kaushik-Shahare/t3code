@@ -30,7 +30,7 @@ const HINTS = {
     ["^l", msg("panel")],
     ["SPC g d", msg("diff")],
     ["SPC p", msg("browser")],
-    ["] ]", msg("next prompt")],
+    ["{ }", msg("prompt")],
     ["/", msg("find")],
     ["SPC a m", msg("model")],
     ["SPC i", msg("details")],
@@ -41,31 +41,33 @@ const HINTS = {
   terminal: TERMINAL,
 } satisfies Record<string, readonly Hint[]>;
 
-const TABS: readonly Hint[] = [
-  ["H L", msg("tabs")],
-  ["q", msg("close panel")],
-];
+const TABS: Hint = ["[ ]", msg("tabs")];
+const CLOSE: Hint = ["q", msg("close panel")];
 
 const PANEL_HINTS: Partial<Record<RightPanelKind, readonly Hint[]>> = {
   diff: [
+    TABS,
     ["j k", msg("line")],
     ["J K", msg("scroll")],
     ["e", msg("open line in Neovim")],
-    ["] c", msg("change")],
+    ["{ }", msg("change")],
+    ["( )", msg("file")],
     ["o", msg("fold")],
     ["^a H L", msg("resize")],
     ["z M", msg("fold all")],
     ["z R", msg("unfold all")],
-    ...TABS,
+    CLOSE,
   ],
   subagents: [
+    TABS,
     ["j k", msg("subagent")],
     ["⏎", msg("open")],
     ["J K", msg("scroll")],
     ["h l", msg("fold")],
-    ...TABS,
+    CLOSE,
   ],
   thread: [
+    ["⌘⇧[ ]", msg("tabs")],
     ["^a %", msg("another split")],
     ["^a x", msg("close split")],
     ["^a H J K L", msg("resize")],
@@ -73,21 +75,22 @@ const PANEL_HINTS: Partial<Record<RightPanelKind, readonly Hint[]>> = {
     ["^h", msg("main chat")],
   ],
   preview: [
+    ["⌘⇧[ ]", msg("tabs")],
     ["⌘l", msg("address")],
     ["⌘r", msg("reload")],
     ["⌘f", msg("find")],
     ["⌘t", msg("new tab")],
     ["⌘⌥b", msg("close panel")],
   ],
-  files: [["j k", msg("move")], ["h l", msg("fold")], ["⏎", msg("open")], ...TABS],
-  terminal: TERMINAL.slice(-2),
+  files: [TABS, ["j k", msg("move")], ["h l", msg("fold")], ["⏎", msg("open")], CLOSE],
+  terminal: [["⌘⇧[ ]", msg("tabs")], ...TERMINAL.slice(-2)],
 };
 
 const SUBAGENT: readonly Hint[] = [
+  TABS,
   ["q", msg("back to subagents")],
   ["j k", msg("scroll")],
-  ["] ]", msg("next prompt")],
-  ["H L", msg("tabs")],
+  ["{ }", msg("prompt")],
   ["^a z", msg("zoom")],
   ["^h", msg("main chat")],
 ];
@@ -117,7 +120,7 @@ export function PanelHints(props: {
       : surface
         ? subagent
           ? SUBAGENT
-          : (PANEL_HINTS[surface.kind] ?? TABS)
+          : (PANEL_HINTS[surface.kind] ?? [TABS, CLOSE])
         : ([["q", msg("close panel")]] satisfies readonly Hint[]);
   return (
     <div data-tf-hints role="note" aria-label={gt`Shortcuts`}>
