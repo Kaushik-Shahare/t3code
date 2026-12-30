@@ -1,8 +1,8 @@
 # Terminal-first frontend
 
 An unofficial, personal frontend for the T3 Code desktop app. It is not affiliated with or endorsed
-by T3 Tools, Inc. The app, its server, T3 Connect, the phone app and
-your other hosts stay the official ones; only the window's interface is replaced.
+by T3 Tools, Inc. The app, its server, T3 Connect, the phone app and your other hosts stay the
+official ones; only the window's interface is replaced.
 
 ## Turn it on
 
@@ -21,7 +21,8 @@ their windows run: tmux, Neovim, lazygit and lazysql.
 3. In T3 Code: **View → Use Custom Frontend…**, and paste the full path of `apps/web/dist`
    (the build prints it).
 
-The window reloads after every build; `scripts/custom-ui/build.sh` rebuilds without reinstalling. **View → Restore Bundled Frontend** always brings the
+The window reloads after every build; `scripts/custom-ui/build.sh` rebuilds without reinstalling.
+**View → Restore Bundled Frontend** always brings the
 official interface back.
 
 ## Windows
@@ -73,7 +74,8 @@ Sessions keep running when you close a terminal or T3 Code. End one with `tmux k
 On the Mac where you edit this branch, commit your changes, then:
 
 ```sh
-git fetch https://github.com/pingdotgg/t3code.git tag v<version from About T3 Code>
+gh repo sync Kaushik-Shahare/t3code   # or "Sync fork" on GitHub; without it the push is very slow
+git fetch upstream main tag v<version from About T3 Code>
 git rebase v<version>
 git push --force-with-lease origin custom-ui v<version>
 scripts/custom-ui/install.sh
