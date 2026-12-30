@@ -43,6 +43,13 @@ ensure() {
   tmux bind-key -T t3 "$p" switch-client -T t3-prefix
   tmux bind-key -T t3-prefix "$p" send-keys "$p"
   tmux bind-key -T t3-prefix 1 set-option -F @t3_nav '#{e|+:0#{s/[A-Z]//:@t3_nav},1}C'
+  # Resize panes; with one pane on that axis, the app moves its own divider.
+  sig() { echo "set-option -F @t3_nav '#{e|+:0#{s/[A-Z]//:@t3_nav},1}$1'"; }
+  for d in 'H L left right H' 'L R left right M' 'K U top bottom K' 'J D top bottom J'; do
+    set -- $d
+    tmux bind-key -r -T t3-prefix "$1" if-shell -F "#{&&:#{pane_at_$3},#{pane_at_$4}}" "$(sig "$5")" "resize-pane -$2 5"
+  done
+  tmux bind-key -T t3-prefix = if-shell -F '#{==:#{window_panes},1}' "$(sig E)" 'select-layout -E'
   for n in 2 3 4 5 6 7 8 9; do
     tmux set-option -s "user-keys[52$n]" "$(printf '\033[552%s~' $n)"
     tmux bind-key -T t3 "User52$n" run-shell -b "sh '$F' win '#{session_name}' $n"

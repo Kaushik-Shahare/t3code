@@ -13,6 +13,8 @@ interface TerminalFirstState {
   readonly pendingKeys: readonly string[];
   /** What can follow them, for the popup. */
   readonly continuations: ReturnType<typeof vimContinuations>;
+  /** Heights of stacked Claudes by panel tab, once resized. Only their ratio matters. */
+  readonly splitHeights: Readonly<Record<string, number>>;
   readonly toggleLayout: () => void;
   readonly toggleVim: () => void;
   readonly toggleHints: () => void;
@@ -33,6 +35,7 @@ export const useTerminalFirstStore = create<TerminalFirstState>()(
       hints: true,
       pendingKeys: NO_KEYS,
       continuations: NO_CONTINUATIONS,
+      splitHeights: {},
       toggleLayout: () => set(({ layout }) => ({ layout: layout === "full" ? "split" : "full" })),
       toggleVim: () => set(({ vim }) => ({ vim: !vim, pendingKeys: NO_KEYS })),
       toggleHints: () => set(({ hints }) => ({ hints: !hints })),

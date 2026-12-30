@@ -197,6 +197,13 @@ html[data-terminal-first]:has([data-tf-status-line])
   white-space: nowrap;
   -webkit-app-region: no-drag;
 }
+/* A sheet, on a narrow window, ends above the bar too. */
+html[data-terminal-first]:has([data-tf-status-line]) [data-slot="sheet-viewport"] {
+  bottom: var(--tf-bar-height);
+}
+html[data-terminal-first]:has([data-tf-status-line]) [data-slot="sheet-popup"] {
+  max-height: 100%;
+}
 [data-tf-mode] {
   width: 80px;
   flex-shrink: 0;
@@ -265,9 +272,18 @@ html[data-terminal-first]:has([data-tf-status-line])
   font: inherit;
 }
 
-/* The diff's current file, for J, K and the fold keys. */
+/* The diff's cursor on a file header; on a line it is drawn as a selection. */
 [data-tf-cursor] {
   background: var(--tf-blue);
+}
+html[data-terminal-first] diffs-container {
+  --tf-selected-line-bg: #1f4c73;
+  --tf-selected-number-bg: var(--tf-blue);
+  --diffs-selection-number-fg: #000;
+}
+/* The comment button would cover the cursor's line number. */
+html[data-terminal-first] [data-workspace-area="panel"]:not(:hover) diffs-container {
+  --tf-line-button: hidden;
 }
 html[data-terminal-first] [data-tf-cursor][data-diff-file-key] svg {
   color: #000;
@@ -276,6 +292,32 @@ html[data-terminal-first] [data-tf-cursor][data-diff-file-key] svg {
 /* Claude splits, with the same blue line as the other sections for the focused one. */
 [data-tf-split] + [data-tf-split] {
   border-top: 1px solid var(--tf-line);
+}
+[data-tf-split-handle] {
+  position: absolute;
+  inset: -4px 0 auto;
+  z-index: 40;
+  height: 8px;
+  cursor: row-resize;
+  touch-action: none;
+}
+[data-tf-split]:first-child > [data-tf-split-handle] {
+  display: none;
+}
+/* Every divider shows that it can be dragged. */
+[data-tf-split-handle]::after {
+  content: "";
+  position: absolute;
+  inset: 3px 0 auto;
+  height: 2px;
+}
+[data-tf-split-handle]:is(:hover, :active)::after,
+html[data-terminal-first] [role="separator"][aria-orientation="vertical"]:hover > span,
+html[data-terminal-first] [role="separator"][aria-orientation="vertical"]:active > span {
+  background: var(--tf-blue);
+}
+html[data-terminal-first] [data-slot="sidebar-rail"]:hover::after {
+  background: var(--tf-blue);
 }
 [data-tf-split]:focus-within [data-side-chat-pane] > :first-child {
   border-bottom-color: var(--tf-blue);
@@ -336,4 +378,36 @@ html[data-tf-layout="full"] [data-tf-drawer="open"] .cursor-row-resize {
 /* Hidden, not removed: focus and shortcuts treat a covered chat as absent. */
 html[data-tf-layout="full"] [data-tf-chat]:has(~ [data-tf-drawer="open"]) {
   visibility: hidden;
+}
+
+/* A narrower window drops what is also on screen elsewhere first. */
+@media (max-width: 1480px) {
+  [data-tf-host] {
+    display: none;
+  }
+}
+@media (max-width: 1280px) {
+  [data-tf-window][data-started="false"] > [data-tf-name] {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  [data-tf-window]:not([aria-pressed="true"]) > [data-tf-name],
+  [data-tf-reset="7d"] {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  [data-tf-reset] {
+    display: none;
+  }
+}
+
+/* The panel's edge can be dragged from either side of the line. */
+html[data-terminal-first] [data-preview-panel-mode="inline"] > [role="separator"] {
+  left: -5px;
+  width: 11px;
+}
+html[data-terminal-first] [data-preview-panel-mode="inline"] > [role="separator"] > span {
+  left: 5px;
 }

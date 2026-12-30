@@ -1,6 +1,7 @@
 import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
 
 import type { DiffMove } from "./diffNavigator";
+import type { ResizeDirection } from "./resize";
 import type { TmuxKey } from "./tmux";
 
 export type VimAction =
@@ -35,6 +36,7 @@ export type VimAction =
       readonly type: "panel";
       readonly change: "close" | "close-tab" | "zoom" | "next" | "previous";
     }
+  | { readonly type: "resize"; readonly direction: ResizeDirection }
   | { readonly type: "diff"; readonly move: DiffMove }
   | { readonly type: "normal" }
   /** Leaves the key to the focused field. */
@@ -84,6 +86,11 @@ const PREFIX_BINDINGS: readonly VimBinding[] = [
   act("<C-a> -", "Split: another Claude", { type: "split", key: "split-down" }),
   act("<C-a> x", "Close split or panel tab", { type: "panel", change: "close-tab" }),
   act("<C-a> z", "Zoom panel", { type: "panel", change: "zoom" }),
+  act("<C-a> H", "Move divider left", { type: "resize", direction: "left" }),
+  act("<C-a> L", "Move divider right", { type: "resize", direction: "right" }),
+  act("<C-a> K", "Move divider up", { type: "resize", direction: "up" }),
+  act("<C-a> J", "Move divider down", { type: "resize", direction: "down" }),
+  act("<C-a> =", "Default sizes", { type: "resize", direction: "reset" }),
   act("<C-a> [", "Normal mode", { type: "normal" }),
   act("<C-a> <C-a>", "Start of line", { type: "pass" }),
 ];
@@ -108,8 +115,12 @@ const diff = (key: string, label: string, move: DiffMove): VimBinding =>
 
 /** Only with a diff focused; vim's own fold and change motions. */
 export const DIFF_BINDINGS: readonly VimBinding[] = [
-  diff("J", "Next file", { type: "file", direction: 1 }),
-  diff("K", "Previous file", { type: "file", direction: -1 }),
+  diff("j", "Line down", { type: "line", direction: 1 }),
+  diff("k", "Line up", { type: "line", direction: -1 }),
+  act("J", "Scroll down", { type: "scroll", amount: "line", direction: 1 }),
+  act("K", "Scroll up", { type: "scroll", amount: "line", direction: -1 }),
+  diff("g g", "First file", { type: "end", direction: -1 }),
+  diff("G", "Last line", { type: "end", direction: 1 }),
   diff("] f", "Next file", { type: "file", direction: 1 }),
   diff("[ f", "Previous file", { type: "file", direction: -1 }),
   diff("] c", "Next change", { type: "change", direction: 1 }),
@@ -123,7 +134,7 @@ export const DIFF_BINDINGS: readonly VimBinding[] = [
   diff("z o", "Unfold file", { type: "fold", change: "open" }),
   diff("z M", "Fold all files", { type: "fold-all", collapsed: true }),
   diff("z R", "Unfold all files", { type: "fold-all", collapsed: false }),
-  diff("e", "Open file in Neovim", { type: "open" }),
+  diff("e", "Open this line in Neovim", { type: "open" }),
 ];
 
 /** Leader follows AstroNvim's mnemonics where T3 Code has an equivalent. */

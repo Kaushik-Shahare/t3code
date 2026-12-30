@@ -10,6 +10,7 @@ const TERMINAL: readonly Hint[] = [
   ["^a z", msg("zoom")],
   ["^a x", msg("close pane")],
   ["^a c", msg("new window")],
+  ["^a H J K L", msg("resize")],
   ["⌘;", msg("app keys")],
   ["⌘⌥b", msg("panel")],
 ];
@@ -19,6 +20,7 @@ const HINTS = {
     ["⌘1-9", msg("jump")],
     ["⏎", msg("open")],
     ["h l", msg("fold")],
+    ["^a H L", msg("resize")],
   ],
   chat: [
     ["^a %", msg("split Claude")],
@@ -29,6 +31,7 @@ const HINTS = {
     ["/", msg("find")],
     ["SPC a m", msg("model")],
     ["SPC i", msg("details")],
+    ["^a H L", msg("resize")],
     ["^c", msg("stop")],
     ["SPC ?", msg("hide hints")],
   ],
@@ -42,17 +45,20 @@ const TABS: readonly Hint[] = [
 
 const PANEL_HINTS: Partial<Record<RightPanelKind, readonly Hint[]>> = {
   diff: [
-    ["J K", msg("file")],
+    ["j k", msg("line")],
+    ["J K", msg("scroll")],
+    ["e", msg("open line in Neovim")],
     ["] c", msg("change")],
     ["o", msg("fold")],
+    ["^a H L", msg("resize")],
     ["z M", msg("fold all")],
     ["z R", msg("unfold all")],
-    ["e", msg("Neovim")],
     ...TABS,
   ],
   thread: [
     ["^a %", msg("another split")],
     ["^a x", msg("close split")],
+    ["^a H J K L", msg("resize")],
     ["^a z", msg("zoom")],
     ["^h", msg("main chat")],
   ],

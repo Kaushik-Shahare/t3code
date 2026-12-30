@@ -23,33 +23,43 @@
   [data-merge-conflict-actions],
   [data-no-newline]
 )[data-selected-line] {
-  --diffs-line-bg: light-dark(
-    color-mix(
-      in lab,
-      var(--code-background) 88%,
-      color-mix(in srgb, var(--code-background) 50%, var(--diffs-modified-base))
-    ),
-    color-mix(
-      in lab,
-      var(--code-background) 80%,
-      color-mix(in srgb, var(--code-background) 70%, var(--diffs-modified-base))
+  --diffs-line-bg: var(
+    --tf-selected-line-bg,
+    light-dark(
+      color-mix(
+        in lab,
+        var(--code-background) 88%,
+        color-mix(in srgb, var(--code-background) 50%, var(--diffs-modified-base))
+      ),
+      color-mix(
+        in lab,
+        var(--code-background) 80%,
+        color-mix(in srgb, var(--code-background) 70%, var(--diffs-modified-base))
+      )
     )
   ) !important;
 }
 
 :is([data-gutter-buffer], [data-column-number])[data-selected-line] {
-  --diffs-line-bg: light-dark(
-    color-mix(
-      in lab,
-      var(--code-background) 91%,
-      color-mix(in srgb, var(--code-background) 35%, var(--diffs-modified-base))
-    ),
-    color-mix(
-      in lab,
-      var(--code-background) 85%,
-      color-mix(in srgb, var(--code-background) 60%, var(--diffs-modified-base))
+  --diffs-line-bg: var(
+    --tf-selected-number-bg,
+    light-dark(
+      color-mix(
+        in lab,
+        var(--code-background) 91%,
+        color-mix(in srgb, var(--code-background) 35%, var(--diffs-modified-base))
+      ),
+      color-mix(
+        in lab,
+        var(--code-background) 85%,
+        color-mix(in srgb, var(--code-background) 60%, var(--diffs-modified-base))
+      )
     )
   ) !important;
+}
+
+[data-gutter-utility-slot] {
+  visibility: var(--tf-line-button, visible);
 }
 
 [data-indicators="bars"]

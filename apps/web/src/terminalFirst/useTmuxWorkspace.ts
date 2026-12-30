@@ -19,7 +19,7 @@ import {
   tmuxSessionName,
   tmuxWindowInput,
 } from "./tmux";
-import { type TmuxSession, useTmuxSessions } from "./tmuxSessions";
+import { useTmuxSessions } from "./tmuxSessions";
 
 /** Requests run beside the thread's terminals, in a thread the server does not know. */
 const REQUEST_THREAD_ID = "t3-workspace";
@@ -43,12 +43,14 @@ export function useTmuxWorkspace(input: {
   const { terminalOpen, activeTerminalId } = useTerminalUiStateStore((state) =>
     selectThreadTerminalUiState(state.terminalUiStateByThreadKey, threadRef),
   );
-  const running = useKnownTerminalSessions({
+  const known = useKnownTerminalSessions({
     environmentId: threadRef.environmentId,
     threadId: threadRef.threadId,
-  })?.find((session) => session.target.terminalId === activeTerminalId)?.state.hasRunningSubprocess;
+  });
+  const terminal = known?.find((session) => session.target.terminalId === activeTerminalId)?.state;
+  const running = known ? terminal?.hasRunningSubprocess === true : undefined;
   // History replayed after a server restart still says "attached", but the shell is new and idle.
-  const attached = tmux?.attached === true && (tmux.live || running !== false);
+  const attached = tmux?.attached === true && (tmux.live || running === true);
   const session = input.projectTitle
     ? tmuxSessionName({
         projectTitle: input.projectTitle,
@@ -58,6 +60,9 @@ export function useTmuxWorkspace(input: {
     : null;
   const cwd = input.worktreePath ?? input.projectRoot;
   const wantedWindow = useRef<number | null>(null);
+  const attachTypedAt = useRef(0);
+  /** When tmux was last asked for in an existing terminal that could not attach yet. */
+  const attachWantedAt = useRef(0);
 
   const write = (data: string) => {
     if (activeTerminalId) void actions.writeToTerminal(activeTerminalId, data, () => {});
@@ -81,13 +86,24 @@ export function useTmuxWorkspace(input: {
       await writeTerminal({ environmentId, input: { ...target, data: terminal.input } });
   };
 
+  const attach = () => {
+    if (!session || Date.now() - attachTypedAt.current < 5_000) return;
+    attachTypedAt.current = Date.now();
+    attachWantedAt.current = 0;
+    write(tmuxAttachInput(session));
+  };
+
   /** Shows the drawer terminal and makes sure tmux is, or soon will be, running in it. */
   const showTerminal = () => {
     if (terminalOpen) focusActiveDrawerTerminal(threadRef);
     else input.onToggleTerminal();
-    // A new terminal attaches by itself, and one that is busy without tmux is left alone.
-    if (!activeTerminalId || attached || running === true || !session) return;
-    write(tmuxAttachInput(session));
+    // A new terminal attaches by itself.
+    if (!activeTerminalId) attachTypedAt.current = Date.now();
+    else if (!attached) {
+      // A lost terminal has to start first, and a tmux that just ended still looks busy.
+      attachWantedAt.current = Date.now();
+      if (terminal?.status === "running" && running === false) attach();
+    }
   };
 
   const openWindow = (index: number) => {
@@ -147,14 +163,26 @@ export function useTmuxWorkspace(input: {
     };
   }, [threadRef.environmentId, threadRef.threadId, threadKey]);
 
-  const openWanted = useEffectEvent((session: TmuxSession | undefined) => {
-    if (!session?.attached || wantedWindow.current === null) return;
-    const index = wantedWindow.current;
-    wantedWindow.current = null;
-    write(tmuxWindowInput(index));
+  const shell = attached
+    ? "attached"
+    : !terminalOpen || terminal?.status !== "running" || running !== false
+      ? "unknown"
+      : tmux?.attached
+        ? "restarted"
+        : "idle";
+  const onShellChange = useEffectEvent((state: typeof shell) => {
+    if (state === "attached") {
+      if (wantedWindow.current !== null) write(tmuxWindowInput(wantedWindow.current));
+      wantedWindow.current = null;
+    } else if (state !== "unknown" && Date.now() - attachWantedAt.current < 10_000) attach();
+    // Left open over a restart. The server takes a moment to notice a tmux that did just start.
+    else if (state === "restarted") return window.setTimeout(attach, 3_000);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tmux takes window keys only once it has attached
-  useEffect(() => openWanted(tmux), [tmux]);
+  useEffect(() => {
+    const timer = onShellChange(shell);
+    return () => window.clearTimeout(timer);
+  }, [shell]);
 
   return {
     windows: attached ? tmux.windows : [],

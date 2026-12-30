@@ -70,7 +70,7 @@ function WindowTab(props: {
       onClick={() => props.onOpen(props.index)}
     >
       <span>{props.index}</span>
-      {props.name}
+      <span data-tf-name>{props.name}</span>
       {props.dot && <span aria-hidden data-tf-dot={props.dot} />}
     </button>
   );
@@ -184,7 +184,9 @@ export function TerminalFirstStatusLine(props: {
           </span>
         )}
         {worktreePath && <span className="shrink-0">{gt`worktree`}</span>}
-        <span className="shrink-0">{hostLabel}</span>
+        <span data-tf-host className="shrink-0">
+          {hostLabel}
+        </span>
       </div>
     </div>,
     container ?? document.body,

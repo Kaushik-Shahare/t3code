@@ -1,9 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
+import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import type { LimitPoolWindow } from "@t3tools/shared/usageLimits";
 import { useGT } from "gt-react";
+import { useEffect, useEffectEvent } from "react";
 
 import type { ThreadDetailsUsageInput } from "../components/chat/ThreadDetailsUsage";
 import {
@@ -14,6 +16,7 @@ import { useClientSettings } from "../hooks/useSettings";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { cn } from "../lib/utils";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../state/server";
+import { useAtomCommand } from "../state/use-atom-command";
 import { formatShortTimestamp } from "../timestampFormat";
 import { runAppCommand } from "./forcedCommand";
 
@@ -29,8 +32,12 @@ function readWindow(window: UsageWindow, now: number) {
   return {
     used: Math.round(pooled ? 100 - window.remainingPercent : window.usedPercent),
     resetsAt: resetsAt !== undefined && resetsAt > now ? new Date(resetsAt) : null,
+    /** The reset has passed, so the percentage is from the window before. */
+    expired: resetsAt !== undefined && resetsAt <= now,
   };
 }
+
+const STALE_AFTER_MS = 10 * 60_000;
 
 function toneOf(used: number) {
   return used >= 90 ? "text-(--tf-red)" : used >= 75 ? "text-(--tf-yellow)" : "text-(--tf-strong)";
@@ -62,6 +69,26 @@ export function ClaudeUsage({
   );
   const windows: readonly UsageWindow[] =
     limits?.kind === "pool" ? limits.windows : (limits?.limits.windows ?? []);
+  const checkedAt = limits?.kind === "instance" ? Date.parse(limits.limits.checkedAt) : now;
+  const stale =
+    now - checkedAt > STALE_AFTER_MS || windows.some((window) => readWindow(window, now).expired);
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    reportFailure: false,
+  });
+  const refresh = useEffectEvent((_minute: number) => {
+    if (document.visibilityState === "hidden") return;
+    // Shares the Usage page's cooldown of a few minutes.
+    void refreshUsageLimits(
+      environmentId,
+      () => refreshProviders({ environmentId, input: { limitsOnly: true, fresh: false } }),
+      true,
+    );
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- T3 reads limits only when asked, so readings on screen are renewed as they age
+  useEffect(() => {
+    if (stale) refresh(now);
+  }, [stale, now]);
+
   const session = windows.find(({ kind }) => kind === "session");
   const weekly =
     windows.find(({ id }) => id === "seven_day") ?? windows.find(({ kind }) => kind === "weekly");
@@ -98,11 +125,17 @@ export function ClaudeUsage({
               {name} <b>–</b>
             </span>
           ) : null;
-        const { used, resetsAt } = readWindow(window, now);
+        const { used, resetsAt, expired } = readWindow(window, now);
         return (
           <span key={name}>
-            {name} <b className={cn(toneOf(used))}>{used}%</b>
-            {resetsAt ? ` ↻ ${resetLabel(resetsAt)}` : null}
+            {name} {expired ? <b>…</b> : <b className={cn(toneOf(used))}>{used}%</b>}{" "}
+            <span data-tf-reset={name}>
+              {resetsAt
+                ? gt`(resets ${{ time: resetLabel(resetsAt) }})`
+                : expired
+                  ? gt`(just reset)`
+                  : gt`(starts with your next message)`}
+            </span>
           </span>
         );
       })}

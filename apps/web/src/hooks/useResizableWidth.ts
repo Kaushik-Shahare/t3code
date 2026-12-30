@@ -31,7 +31,8 @@ export interface ResizableWidthHandlers {
 /** Uses the current default until a width is chosen; persists on drag end, not every frame. */
 export function useResizableWidth(options: UseResizableWidthOptions): {
   readonly width: number;
-  readonly setWidth: (width: number) => void;
+  /** Null forgets the chosen width. */
+  readonly setWidth: (width: number | null) => void;
   readonly handlers: ResizableWidthHandlers;
 } {
   const { storageKey, defaultWidth, minWidth, maxWidth, edge } = options;
@@ -49,7 +50,7 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
   });
   const currentStorageKey = useStableCallback(() => storageKey);
 
-  const commitWidth = (nextStorageKey: string, nextWidth: number) =>
+  const commitWidth = (nextStorageKey: string, nextWidth: number | null) =>
     // A width storage rejects still applies for this session.
     writeLocalStorageValue(nextStorageKey, nextWidth, null, StoredWidthSchema, {
       keepRejected: true,
@@ -90,7 +91,7 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
 
   return {
     width: clampedWidth,
-    setWidth: (value) => commitWidth(storageKey, clamp(value)),
+    setWidth: (value) => commitWidth(storageKey, value === null ? null : clamp(value)),
     handlers: {
       ref: drag.ref,
       onPointerDown: drag.onPointerDown,

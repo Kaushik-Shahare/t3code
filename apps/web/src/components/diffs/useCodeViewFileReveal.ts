@@ -6,6 +6,8 @@ import type {
 } from "@pierre/diffs";
 import { useEffect, useState } from "react";
 
+export type CodeViewRevealAlign = "start" | "center" | "nearest";
+
 interface FileRevealHandle {
   getInstance():
     | {
@@ -66,6 +68,7 @@ export function createCodeViewFileReveal() {
   let pending: {
     id: string;
     range?: SelectedLineRange;
+    align?: CodeViewRevealAlign;
     positionedFile?: boolean;
     loadingFile?: boolean;
     settling?: boolean;
@@ -141,7 +144,7 @@ export function createCodeViewFileReveal() {
     pending = target.range && !target.settling ? { ...target, settling: true } : null;
     viewer.scrollTo(
       target.range
-        ? { type: "range", id: target.id, range: target.range, align: "center" }
+        ? { type: "range", id: target.id, range: target.range, align: target.align ?? "center" }
         : { type: "item", id: target.id, align: "start" },
     );
   };
@@ -166,8 +169,8 @@ export function createCodeViewFileReveal() {
       viewer = next;
       flush();
     },
-    request(fileKey: string, range?: SelectedLineRange) {
-      pending = { id: fileKey, ...(range ? { range } : {}) };
+    request(fileKey: string, range?: SelectedLineRange, align?: CodeViewRevealAlign) {
+      pending = { id: fileKey, ...(range ? { range } : {}), ...(align ? { align } : {}) };
       flush();
     },
     /** The user scrolled; a reveal still being positioned must not pull them back. */

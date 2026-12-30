@@ -121,7 +121,7 @@ export type TmuxReport =
   | {
       readonly type: "on";
       readonly session: string;
-      /** A counter and a letter that change when a key asks the app to act: L, R or C (chat). */
+      /** A counter and a letter that change when a key asks the app to act; see `SIGNALS`. */
       readonly signal: string;
       readonly windows: readonly TmuxWindow[];
     }

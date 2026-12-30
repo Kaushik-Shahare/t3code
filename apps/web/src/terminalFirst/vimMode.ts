@@ -18,6 +18,7 @@ import type { AppRouter } from "../router";
 import { isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { forcedCommandFor, runAppCommand } from "./forcedCommand";
 import { diffNavigator } from "./diffNavigator";
+import { type ResizeDirection, resizeSection } from "./resize";
 import { useTerminalFirstStore } from "./store";
 import { terminalFirstThread } from "./threadBridge";
 import {
@@ -197,6 +198,7 @@ function scroll({ amount, direction }: Extract<VimAction, { type: "scroll" }>): 
   if (terminalCoversChat() && !inPanel()) return;
   const target = scrollTarget(area);
   if (!target) return;
+  if (inPanel()) diffNavigator.current?.({ type: "scrolled" });
   // The timeline stops or resumes following a running turn on navigation keys, not on scrollBy.
   pressKey(target, amount === "end" ? (direction === 1 ? "End" : "Home") : ARROW[direction]);
   if (amount === "end") {
@@ -253,12 +255,13 @@ let lastTerminalKeyAt = 0;
 
 export function handleTmuxSignal(
   threadKey: string,
-  signal: "need" | "left" | "right" | "chat",
+  signal: "need" | "left" | "right" | "chat" | { readonly resize: ResizeDirection },
 ): void {
   const thread = terminalFirstThread.current;
   if (thread?.threadKey !== threadKey) return;
   if (signal === "need") thread.installScript();
   else if (Date.now() - lastTerminalKeyAt > 1_500 || readVimMode() !== "terminal") return;
+  else if (typeof signal === "object") resizeFocused(signal.resize);
   else if (signal === "left") enterSidebar();
   else if (signal === "chat") thread.openWindow(1);
   else if (rightPanel().isOpen) focusPanel(false);
@@ -335,6 +338,18 @@ function changePanel(change: Extract<VimAction, { type: "panel" }>["change"]): v
   }
 }
 
+function resizeFocused(direction: ResizeDirection): void {
+  resizeSection(direction, {
+    sidebar: focusedArea() === "sidebar",
+    split: document.activeElement?.closest<HTMLElement>("[data-tf-split]") ?? null,
+    terminal:
+      useTerminalFirstStore.getState().layout === "split" &&
+      document.querySelector('[data-tf-drawer="open"]')
+        ? (terminalFirstThread.current?.threadRef ?? null)
+        : null,
+  });
+}
+
 function runAction(action: VimAction, router: AppRouter): void {
   const store = useTerminalFirstStore.getState();
   switch (action.type) {
@@ -384,6 +399,9 @@ function runAction(action: VimAction, router: AppRouter): void {
     case "panel":
       changePanel(action.change);
       return;
+    case "resize":
+      resizeFocused(action.direction);
+      return;
     case "diff":
       diffNavigator.current?.(action.move);
       return;
@@ -419,6 +437,8 @@ function normalBindings(): readonly VimBinding[] {
   return kind === "thread" ? VIM_BINDINGS : [...PANEL_BINDINGS, ...VIM_BINDINGS];
 }
 
+const RESIZE_REPEAT_MS = 700;
+
 export function installVimMode(router: AppRouter): () => void {
   const setPending = (keys: readonly string[], bindings?: readonly VimBinding[]) => {
     const store = useTerminalFirstStore.getState();
@@ -426,6 +446,7 @@ export function installVimMode(router: AppRouter): () => void {
     else if (store.pendingKeys.length > 0) store.setPendingKeys(keys);
   };
 
+  let resizeRepeatUntil = 0;
   // A focused button clicks when Space is released, even if its keydown was consumed.
   let swallowSpaceUp = false;
   const onKeyUpCapture = (event: KeyboardEvent) => {
@@ -484,7 +505,13 @@ export function installVimMode(router: AppRouter): () => void {
     if (leading && !inChat && token !== "<Space>" && token !== ":") return;
 
     const bindings = typing ? TYPING_BINDINGS : normalBindings();
-    const match = matchVimKeys([...pendingKeys, token], bindings);
+    // Like tmux's repeat-time: more resize keys right after one need no prefix.
+    const repeated =
+      leading && Date.now() < resizeRepeatUntil && matchVimKeys(["<C-a>", token], bindings);
+    const match =
+      repeated && repeated.type === "match" && repeated.binding.action.type === "resize"
+        ? repeated
+        : matchVimKeys([...pendingKeys, token], bindings);
     // Text, and Enter on whatever has focus.
     if (leading && match.type === "none" && (typing || token === "<CR>")) return;
     // Alone, Ctrl+K keeps deleting to the end of the line.
@@ -508,7 +535,8 @@ export function installVimMode(router: AppRouter): () => void {
     consume(event);
     setPending([]);
     const { action } = match.binding;
-    if (event.repeat && action.type !== "scroll" && action.type !== "diff") return;
+    if (event.repeat && !["scroll", "diff", "resize"].includes(action.type)) return;
+    resizeRepeatUntil = action.type === "resize" ? Date.now() + RESIZE_REPEAT_MS : 0;
     runAction(action, router);
   };
 

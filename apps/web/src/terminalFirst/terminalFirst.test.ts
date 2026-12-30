@@ -1,7 +1,9 @@
 import { STATIC_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
 import { describe, expect, it } from "vite-plus/test";
 
-import { type DiffCursor, moveDiffCursor } from "./diffNavigator";
+import { type FileDiffMetadata, parsePatchFiles } from "@pierre/diffs";
+
+import { type DiffCursor, type DiffMove, diffRows, moveDiffCursor } from "./diffNavigator";
 import { readTmuxReports, serverCommands, tmuxRequestTerminal, tmuxSessionName } from "./tmux";
 import {
   DIFF_BINDINGS,
@@ -58,32 +60,69 @@ describe("vim keymap", () => {
 });
 
 describe("diff keys", () => {
-  const changes = (...lines: number[]) =>
-    lines.map((line) => ({ line, side: "additions" as const }));
+  const patch = `--- a/x
++++ b/x
+@@ -10,5 +10,5 @@
+ ten
+-old eleven
+-old twelve
++new eleven
+ thirteen
+ fourteen
++new fifteen
+`;
+  const diff: FileDiffMetadata = parsePatchFiles(patch)[0]!.files[0]!;
   const files = [
-    { fileKey: "a", path: "a", collapsed: false, changes: changes(3, 9) },
-    { fileKey: "b", path: "b", collapsed: true, changes: changes(1) },
-    { fileKey: "c", path: "c", collapsed: false, changes: changes(5) },
+    { fileKey: "a", path: "a", collapsed: false, rows: () => diffRows(diff, false) },
+    { fileKey: "b", path: "b", collapsed: true, rows: () => diffRows(diff, false) },
+    { fileKey: "c", path: "c", collapsed: false, rows: () => diffRows(diff, false) },
   ];
-  const walk = (type: "file" | "change", direction: 1 | -1, steps: number) => {
-    const stops: string[] = [];
-    let cursor: DiffCursor | null =
-      direction === 1 ? { fileKey: "a", change: -1 } : { fileKey: "c", change: 0 };
-    for (let step = 0; step < steps; step += 1) {
-      cursor = moveDiffCursor(files, cursor, { type, direction });
-      stops.push(`${cursor?.fileKey}${cursor?.change}`);
-    }
-    return stops;
+  const show = (cursor: DiffCursor | null) =>
+    cursor && cursor.fileKey + (cursor.row ? cursor.row.side[0]! + cursor.row.line : "");
+  const walk = (type: "line" | "change" | "file", direction: 1 | -1, steps: number) => {
+    const move: DiffMove = { type, direction };
+    let cursor = moveDiffCursor(files, null, { type: "end", direction: direction === 1 ? -1 : 1 });
+    return Array.from({ length: steps }, () =>
+      show((cursor = moveDiffCursor(files, cursor, move))),
+    );
   };
 
-  it("stops at every change, and at the ends", () => {
-    expect(walk("change", 1, 5)).toEqual(["a0", "a1", "b-1", "c0", "c0"]);
-    expect(walk("change", -1, 4)).toEqual(["b-1", "a1", "a0", "a0"]);
+  it("steps through headers and shown lines, across files", () => {
+    expect(walk("line", 1, 10)).toEqual([
+      "aa10",
+      "ad11",
+      "ad12",
+      "aa11",
+      "aa12",
+      "aa13",
+      "aa14",
+      "b",
+      "c",
+      "ca10",
+    ]);
+    expect(walk("line", -1, 9)).toEqual([
+      "ca13",
+      "ca12",
+      "ca11",
+      "cd12",
+      "cd11",
+      "ca10",
+      "c",
+      "b",
+      "aa14",
+    ]);
   });
 
-  it("goes back to a file's own header before the file above", () => {
-    expect(walk("file", 1, 3)).toEqual(["b-1", "c-1", "c-1"]);
-    expect(walk("file", -1, 4)).toEqual(["c-1", "b-1", "a-1", "a-1"]);
+  it("stops at every change, at folded files, and at the ends", () => {
+    expect(walk("change", 1, 6)).toEqual(["aa11", "aa14", "b", "ca11", "ca14", "ca14"]);
+    expect(walk("file", -1, 4)).toEqual(["c", "b", "a", "a"]);
+  });
+
+  it("opens a removed line where its replacement is", () => {
+    const fileLines = (split: boolean) =>
+      diffRows(diff, split).map(({ side, line, fileLine }) => `${side[0]}${line}>${fileLine}`);
+    expect(fileLines(false).slice(0, 4)).toEqual(["a10>10", "d11>11", "d12>11", "a11>11"]);
+    expect(fileLines(true).slice(0, 4)).toEqual(["a10>10", "a11>11", "d12>11", "a12>12"]);
   });
 });
 

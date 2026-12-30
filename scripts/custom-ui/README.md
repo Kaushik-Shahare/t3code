@@ -58,7 +58,8 @@ goes its own way. It needs at least one message in the main chat. `Ctrl+h/j/k/l`
 ## Status bar
 
 On the right: `ctx` is how full the main Claude's context is, `5h` and `7d` how much of the plan is
-used and when it resets. Yellow from 75%, red from 90%. If `5h` and `7d` show `–`, click them and
+used and when it resets. Yellow from 75%, red from 90%. A new 5-hour window starts with your next
+message, so until then it has no reset time. If `5h` and `7d` show `–`, click them and
 allow usage access.
 
 ## Keys
@@ -85,11 +86,23 @@ The panel on the right:
 | `Space g d`         | Diff                                                    |
 | `Space p`           | T3's browser, also the Browser button and `Cmd+Shift+J` |
 | `Space i`           | Thread details                                          |
-| `J`, `K`            | Next and previous file in the diff                      |
+| `j`, `k`            | Next and previous line in the diff                      |
+| `J`, `K`            | Scroll                                                  |
+| `]f`, `[f`          | Next and previous file                                  |
 | `]c`, `[c`          | Next and previous change                                |
 | `o`, `Enter`, `h l` | Fold or unfold the file                                 |
 | `zM`, `zR`          | Fold or unfold every file                               |
-| `e`                 | Open the file in Neovim, on the change you are at       |
+| `e`                 | Open the file in Neovim, with the cursor on that line   |
+
+Resizing works like tmux, on whatever has the focus. After the first press, repeat the letter alone:
+
+| Key              | Does                                                        |
+| ---------------- | ----------------------------------------------------------- |
+| `C-a H`, `C-a L` | Move the divider left or right: sidebar, panel or tmux pane |
+| `C-a J`, `C-a K` | Move it down or up: stacked Claudes or tmux panes           |
+| `C-a =`          | Back to the normal sizes                                    |
+
+You can also drag every divider with the mouse.
 
 `Ctrl+h` opens a closed sidebar, and it closes again when you go back with `Ctrl+l`. In normal mode
 `Esc` does not stop the agent; `Ctrl+c` does.

@@ -29,12 +29,12 @@ import {
 } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { memo, type MouseEvent, useContext, useEffect, useRef, useState } from "react";
-import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
+import { type CodeViewRevealAlign, useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { openInNeovim } from "../terminalFirst/openFile";
-import { DiffNavigator, useDiffCursor } from "../terminalFirst/diffNavigator";
+import { diffNavigator, DiffNavigator, useDiffCursor } from "../terminalFirst/diffNavigator";
 import { useFileContextMenuHandler } from "../fileContextMenu";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import {
@@ -181,7 +181,9 @@ const DiffFileCollapseToggle = memo(function DiffFileCollapseToggle({
   onLoadFile: (filePath: string) => void;
 }) {
   const gt = useGT();
-  const underCursor = useDiffCursor(({ cursor }) => cursor?.fileKey === fileKey);
+  const underCursor = useDiffCursor(
+    ({ cursor }) => cursor?.fileKey === fileKey && cursor.row === null,
+  );
   return (
     <SharedTooltipTrigger
       render={
@@ -1279,9 +1281,9 @@ export default function DiffPanel({
   });
 
   const revealFromKeys = useStableCallback(
-    (fileKey: string, range: SelectedLineRange | undefined) => {
+    (fileKey: string, range: SelectedLineRange | undefined, align: CodeViewRevealAlign) => {
       codeViewScroll.discard();
-      codeViewReveal.request(fileKey, range);
+      codeViewReveal.request(fileKey, range, align);
     },
   );
   const setAllCollapsed = useStableCallback((collapsed: boolean) => {
@@ -2095,7 +2097,7 @@ export default function DiffPanel({
                 <div
                   className="min-h-0 min-w-0 flex-1"
                   aria-keyshortcuts="Space Shift+Space"
-                  onWheelCapture={codeViewReveal.cancel}
+                  onWheelCapture={() => diffNavigator.current?.({ type: "scrolled" })}
                   onTouchStartCapture={codeViewReveal.cancel}
                   onPointerDownCapture={codeViewReveal.cancel}
                   onKeyDownCapture={codeViewReveal.cancel}
@@ -2128,7 +2130,9 @@ export default function DiffPanel({
                 >
                   <DiffNavigator
                     files={codeViewFiles}
+                    split={diffLayout === "split"}
                     reveal={revealFromKeys}
+                    cancelReveal={codeViewReveal.cancel}
                     // A file not loaded yet shows as folded; its button's own path loads it.
                     toggleCollapsed={toggleDiffFileCollapsed}
                     setAllCollapsed={setAllCollapsed}
