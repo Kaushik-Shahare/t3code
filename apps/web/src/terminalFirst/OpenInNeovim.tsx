@@ -1,9 +1,11 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { useGT } from "gt-react";
-import { SquarePenIcon } from "lucide-react";
+import { T, useGT } from "gt-react";
+import { GlobeIcon, SquarePenIcon } from "lucide-react";
 
 import { OPEN_FAVORITE_EDITOR_ATTRIBUTE } from "../components/chat/OpenInPickerShortcut";
 import { Button } from "../components/ui/button";
+import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
+import { runAppCommand } from "./forcedCommand";
 import { openInNeovim } from "./openFile";
 import { terminalFirstThread } from "./threadBridge";
 
@@ -22,7 +24,7 @@ export function OpenInPicker(props: {
   // The details card sits right under the top bar, which already has this button.
   if (props.displayMode === "panel") return null;
   const file = props.openInCwdIsFile ? props.openInCwd : null;
-  return (
+  const editorButton = (
     <Button
       size="xs"
       variant="ghost"
@@ -37,5 +39,26 @@ export function OpenInPicker(props: {
       <SquarePenIcon aria-hidden className="size-3.5 text-success" />
       {EDITOR_NAME}
     </Button>
+  );
+  if (file) return editorButton;
+  return (
+    <>
+      <SharedTooltipTrigger
+        render={
+          <Button
+            size="xs"
+            variant="ghost"
+            className="[-webkit-app-region:no-drag]"
+            onClick={() => runAppCommand("preview.toggle")}
+          />
+        }
+        label={gt`Open the browser beside this thread (Space p)`}
+        side="bottom"
+      >
+        <GlobeIcon aria-hidden className="size-3.5 text-info" />
+        <T>Browser</T>
+      </SharedTooltipTrigger>
+      {editorButton}
+    </>
   );
 }

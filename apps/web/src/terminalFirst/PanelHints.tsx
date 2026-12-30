@@ -1,0 +1,94 @@
+import { msg, useGT, useMessages } from "gt-react";
+
+import type { RightPanelKind } from "../rightPanelStore";
+import { useTerminalFirstStore } from "./store";
+
+type Hint = readonly [keys: string, label: string];
+
+const TERMINAL: readonly Hint[] = [
+  ["^a %", msg("split")],
+  ["^a z", msg("zoom")],
+  ["^a x", msg("close pane")],
+  ["^a c", msg("new window")],
+  ["⌘;", msg("app keys")],
+  ["⌘⌥b", msg("panel")],
+];
+
+const HINTS = {
+  sidebar: [
+    ["⌘1-9", msg("jump")],
+    ["⏎", msg("open")],
+    ["h l", msg("fold")],
+  ],
+  chat: [
+    ["^a %", msg("split Claude")],
+    ["^l", msg("panel")],
+    ["SPC g d", msg("diff")],
+    ["SPC p", msg("browser")],
+    ["] ]", msg("next prompt")],
+    ["/", msg("find")],
+    ["SPC a m", msg("model")],
+    ["SPC i", msg("details")],
+    ["^c", msg("stop")],
+    ["SPC ?", msg("hide hints")],
+  ],
+  terminal: TERMINAL,
+} satisfies Record<string, readonly Hint[]>;
+
+const TABS: readonly Hint[] = [
+  ["H L", msg("tabs")],
+  ["q", msg("close panel")],
+];
+
+const PANEL_HINTS: Partial<Record<RightPanelKind, readonly Hint[]>> = {
+  diff: [
+    ["J K", msg("file")],
+    ["] c", msg("change")],
+    ["o", msg("fold")],
+    ["z M", msg("fold all")],
+    ["z R", msg("unfold all")],
+    ["e", msg("Neovim")],
+    ...TABS,
+  ],
+  thread: [
+    ["^a %", msg("another split")],
+    ["^a x", msg("close split")],
+    ["^a z", msg("zoom")],
+    ["^h", msg("main chat")],
+  ],
+  preview: [
+    ["⌘l", msg("address")],
+    ["⌘r", msg("reload")],
+    ["⌘f", msg("find")],
+    ["⌘t", msg("new tab")],
+    ["⌘⌥b", msg("close panel")],
+  ],
+  files: [["j k", msg("move")], ["h l", msg("fold")], ["⏎", msg("open")], ...TABS],
+  terminal: TERMINAL.slice(-2),
+};
+
+/** The keys worth knowing for one section, always on its bottom edge. */
+export function PanelHints(props: {
+  readonly of: keyof typeof HINTS | "panel";
+  readonly surface?: RightPanelKind | null;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const shown = useTerminalFirstStore(({ hints, vim }) => hints && vim);
+  if (!shown) return null;
+  const hints =
+    props.of !== "panel"
+      ? HINTS[props.of]
+      : props.surface
+        ? (PANEL_HINTS[props.surface] ?? TABS)
+        : ([["q", msg("close panel")]] satisfies readonly Hint[]);
+  return (
+    <div data-tf-hints role="note" aria-label={gt`Shortcuts`}>
+      {hints.map(([keys, label]) => (
+        <span key={keys}>
+          <kbd>{keys}</kbd> {m(label)}
+        </span>
+      ))}
+    </div>
+  );
+}

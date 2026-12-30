@@ -39,15 +39,31 @@ session per thread, all in that thread's worktree, started the first time you op
 | 5 lazysql | lazysql                                                              |
 | 6 shell   | A shell. `C-a c` opens more, from 7 up                               |
 
-`Cmd+1`–`Cmd+9` or `C-a 1`–`C-a 9` from anywhere in the app, `Space 1`–`Space 6` in normal mode, or
-click the tab. (These replace T3's `Cmd+number` thread jumps; use `gt` and `gT` for threads.)
+`C-a 1`–`C-a 9` from anywhere in the app, also while typing a message; `C-a n` and `C-a p` for next
+and previous; `Space 1`–`Space 6` in normal mode; or click the tab. `Cmd+1`–`Cmd+9` open threads in
+the sidebar.
 
 Window 2 runs project scripts that look like servers: they have a preview URL, a name such as "dev",
 "backend" or "web", or a `dev`, `start` or `serve` command. Add them in T3's project scripts.
 
 File links in the chat, the button at the top right and `Cmd+O` open in the thread's Neovim.
 
+## More than one Claude
+
+`C-a %` (or `C-a |`, `Space v`) opens another Claude beside the first, and again below that one.
+Each is a T3 side chat: it starts with the conversation so far, works in the same worktree and then
+goes its own way. It needs at least one message in the main chat. `Ctrl+h/j/k/l` moves between them,
+`C-a z` zooms and `C-a x` closes. Closing one you never used deletes it.
+
+## Status bar
+
+On the right: `ctx` is how full the main Claude's context is, `5h` and `7d` how much of the plan is
+used and when it resets. Yellow from 75%, red from 90%. If `5h` and `7d` show `–`, click them and
+allow usage access.
+
 ## Keys
+
+Each section lists its own keys on its bottom edge. `Space ?` hides or shows them.
 
 | Key                      | Does                                                             |
 | ------------------------ | ---------------------------------------------------------------- |
@@ -58,6 +74,22 @@ File links in the chat, the button at the top right and `Cmd+O` open in the thre
 | `j k h l`, `Enter`       | Move in the sidebar; open a thread                               |
 | `gt gT`, `[[ ]]`, `gg G` | Threads, prompts, top and bottom                                 |
 | `Space` and wait         | Shows every other key: git, find, agent, hosts, tmux             |
+| `C-a` and wait           | Shows the window and split keys                                  |
+
+The panel on the right:
+
+| Key                 | Does                                                    |
+| ------------------- | ------------------------------------------------------- |
+| `Ctrl+l`, `Ctrl+h`  | Open it or move into it; back to the chat               |
+| `H`, `L`, `q`       | Previous tab, next tab, close the panel                 |
+| `Space g d`         | Diff                                                    |
+| `Space p`           | T3's browser, also the Browser button and `Cmd+Shift+J` |
+| `Space i`           | Thread details                                          |
+| `J`, `K`            | Next and previous file in the diff                      |
+| `]c`, `[c`          | Next and previous change                                |
+| `o`, `Enter`, `h l` | Fold or unfold the file                                 |
+| `zM`, `zR`          | Fold or unfold every file                               |
+| `e`                 | Open the file in Neovim, on the change you are at       |
 
 `Ctrl+h` opens a closed sidebar, and it closes again when you go back with `Ctrl+l`. In normal mode
 `Esc` does not stop the agent; `Ctrl+c` does.

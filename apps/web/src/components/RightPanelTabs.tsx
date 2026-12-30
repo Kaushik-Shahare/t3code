@@ -72,6 +72,7 @@ import {
 } from "react";
 
 import { isElectron } from "~/env";
+import { PanelHints } from "~/terminalFirst/PanelHints";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
 import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore";
@@ -2013,6 +2014,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           props.children
         )}
       </div>
+      <PanelHints
+        of="panel"
+        surface={props.surfaces.find(({ id }) => id === props.activeSurfaceId)?.kind ?? null}
+      />
     </PreviewPanelShell>
   );
 }

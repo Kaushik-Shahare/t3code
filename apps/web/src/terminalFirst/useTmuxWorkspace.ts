@@ -1,4 +1,4 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useEffect, useEffectEvent, useRef } from "react";
 
@@ -32,6 +32,7 @@ export function useTmuxWorkspace(input: {
   readonly worktreePath: string | null;
   readonly serverCommands: readonly string[];
   readonly onToggleTerminal: () => void;
+  readonly onSplitClaude: () => void;
 }) {
   const { threadRef } = input;
   const actions = useThreadTerminalActions(threadRef);
@@ -107,6 +108,10 @@ export function useTmuxWorkspace(input: {
   };
 
   const showWindow = useEffectEvent(openWindow);
+  const cycleWindow = useEffectEvent((direction: 1 | -1) => {
+    openWindow((attached ? tmux.windows : []).at(direction === 1 ? 0 : -1)?.index ?? 6);
+  });
+  const splitClaude = useEffectEvent(input.onSplitClaude);
   const openFile = useEffectEvent((path: string, line?: number, column?: number) => {
     if (attached && session && tmux.name !== session) openWindow(3);
     else showTerminal();
@@ -127,7 +132,10 @@ export function useTmuxWorkspace(input: {
     const thread: NonNullable<typeof terminalFirstThread.current> = {
       environmentId: threadRef.environmentId,
       threadKey,
+      threadRef: scopeThreadRef(threadRef.environmentId, threadRef.threadId),
       openWindow: (index) => showWindow(index),
+      cycleWindow: (direction) => cycleWindow(direction),
+      splitClaude: () => splitClaude(),
       openFile: (path, line, column) => openFile(path, line, column),
       pressTmuxKey: (key) => pressTmuxKey(key),
       focusTerminal: () => focusTerminal(),
@@ -137,7 +145,7 @@ export function useTmuxWorkspace(input: {
     return () => {
       if (terminalFirstThread.current === thread) terminalFirstThread.current = null;
     };
-  }, [threadRef.environmentId, threadKey]);
+  }, [threadRef.environmentId, threadRef.threadId, threadKey]);
 
   const openWanted = useEffectEvent((session: TmuxSession | undefined) => {
     if (!session?.attached || wantedWindow.current === null) return;

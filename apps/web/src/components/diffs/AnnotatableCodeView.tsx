@@ -15,6 +15,7 @@ import { useEffect, useState, type ReactNode, type Ref } from "react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { useDiffCursor } from "~/terminalFirst/diffNavigator";
 import { fnv1a32, resolveFileDiffPath, resolveFileDiffPreviousPath } from "~/lib/diffRendering";
 import {
   buildDiffReviewComment,
@@ -237,6 +238,7 @@ export function AnnotatableCodeView({
   } | null>(null);
   const [draftTextStore] = useState(createDraftTextStore);
 
+  const cursorLines = useDiffCursor((state) => state.lines);
   const filesByKey = new Map(files.map((file) => [file.fileKey, file]));
   const selectedFileDiff = selectedLines ? filesByKey.get(selectedLines.id)?.fileDiff : undefined;
   if (selectedLines && selectedFileDiff && !draft && options.diffStyle === "unified") {
@@ -436,7 +438,7 @@ export function AnnotatableCodeView({
         : {})}
       {...(renderCodeViewFooter ? { renderCodeViewFooter } : {})}
       items={items}
-      selectedLines={selectedLines}
+      selectedLines={selectedLines ?? cursorLines}
       onSelectedLinesChange={setSelectedLines}
       options={{
         ...options,

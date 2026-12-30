@@ -1,20 +1,21 @@
-/* Black canvas like iTerm2, with astrodark (this machine's Neovim theme) for the interface.
+/* Black canvas like iTerm2, with astrodark's accents. Text and lines are brighter than astrodark's,
+   for a dim, low-density external monitor: text 18:1, secondary 11:1, lines 3:1 on black.
    Blue: where you are. Green: running, or where typing goes. Yellow: needs you. Red: failed. */
 html[data-terminal-first] {
   --radius: 4px;
   --control-radius: 4px;
   --font-sans: var(--tf-font), "SF Mono", Menlo, monospace;
   --font-mono: var(--tf-font), "SF Mono", Menlo, monospace;
-  --tf-bar-height: 26px;
-  --tf-bar: #111317;
-  --tf-raised: #14161b;
-  --tf-selected: #26343f;
-  --tf-line: #23272f;
-  --tf-faint: #696c76;
-  --tf-muted: #8a8e99;
-  --tf-text: #adb0bb;
-  --tf-strong: #e0e0ee;
-  --tf-blue: #50a4e9;
+  --tf-bar-height: 28px;
+  --tf-bar: #15181d;
+  --tf-raised: #1a1d23;
+  --tf-selected: #2b4254;
+  --tf-line: #5c6370;
+  --tf-faint: #aab0bb;
+  --tf-muted: #c8cdd6;
+  --tf-text: #f2f3f5;
+  --tf-strong: #fff;
+  --tf-blue: #5eb7ff;
   --tf-green: #87c05f;
   --tf-yellow: #dfab25;
   --tf-red: #ff838b;
@@ -25,6 +26,40 @@ html[data-terminal-first]:not(.wco) {
 }
 html[data-terminal-first] body {
   background-image: none;
+}
+/* The chat fills its section, unless a narrower width is chosen in Settings. */
+html[data-terminal-first]:not([data-chat-width="wide"]) {
+  --chat-content-max-width: 100%;
+}
+html[data-terminal-first] .chat-composer-lane {
+  padding-inline: calc(16px + var(--chat-lane-inset-start, 0px))
+    calc(16px + var(--chat-lane-inset-end, 0px));
+}
+html[data-terminal-first] [data-chat-canvas] .messages-timeline-scroll {
+  padding-inline: calc(16px + var(--chat-lane-inset-start, 0px) - var(--chat-timeline-gutter, 0px))
+    calc(16px + var(--chat-lane-inset-end, 0px) - var(--chat-timeline-gutter, 0px));
+}
+/* Text the app fades by opacity gets its full color. */
+html[data-terminal-first] [class*="text-sidebar-foreground/"] {
+  color: var(--tf-text);
+}
+html[data-terminal-first]
+  :is([class^="text-foreground/"], [class*=" text-foreground/"]):not(:hover, :disabled) {
+  color: var(--foreground);
+}
+html[data-terminal-first]
+  :is([class^="text-muted-foreground/"], [class*=" text-muted-foreground/"]):not(
+    :hover,
+    :disabled
+  ) {
+  color: var(--muted-foreground);
+}
+/* Thin grayscale strokes read as gray at 1x. */
+@media (max-resolution: 1.5dppx) {
+  html[data-terminal-first],
+  html[data-terminal-first] body {
+    -webkit-font-smoothing: auto !important;
+  }
 }
 
 /* The sidebar redefines the tokens for itself, so both need them. */
@@ -42,10 +77,10 @@ html[data-terminal-first].dark [data-app-sidebar] {
   --muted: var(--tf-bar);
   --secondary: var(--tf-bar);
   --sidebar-control-surface: var(--tf-bar);
-  --accent: #1a1d23;
-  --sidebar-row-hover: #1a1d23;
-  --sidebar-row-active: #1a1d23;
-  --sidebar-row-selected: #1a1d23;
+  --accent: #272c35;
+  --sidebar-row-hover: #1f232a;
+  --sidebar-row-active: #272c35;
+  --sidebar-row-selected: #272c35;
   --foreground: var(--tf-text);
   --card-foreground: var(--tf-text);
   --popover-foreground: var(--tf-text);
@@ -61,7 +96,7 @@ html[data-terminal-first].dark [data-app-sidebar] {
   --sidebar-muted-foreground: var(--tf-muted);
   --border: var(--tf-line);
   --sidebar-border: var(--tf-line);
-  --input: #3a3e47;
+  --input: #7a8190;
   --primary: var(--tf-blue);
   --primary-foreground: #000;
   --ring: var(--tf-blue);
@@ -88,8 +123,8 @@ html[data-terminal-first].dark [data-app-sidebar]:focus-within {
 /* Terminals keep iTerm2's black whatever the app theme is. */
 html[data-terminal-first] [data-thread-terminal-drawer] {
   --terminal-background: #000;
-  --terminal-foreground: #bbb;
-  --terminal-cursor: #bbb;
+  --terminal-foreground: #f2f2f2;
+  --terminal-cursor: #f2f2f2;
   --terminal-selection-background: var(--tf-selected);
 }
 
@@ -112,7 +147,7 @@ html[data-terminal-first] [data-chat-composer-actions] button.rounded-full {
   border-radius: 4px;
 }
 html[data-terminal-first] [data-slot="composer-shell"] {
-  --chat-composer-contrast-outline: #3a3e47;
+  --chat-composer-contrast-outline: #7a8190;
 }
 html[data-terminal-first] [data-slot="composer-shell"]:focus-within {
   --chat-composer-contrast-outline: var(--tf-blue);
@@ -134,7 +169,14 @@ html[data-terminal-first] [data-chat-column]:focus-within [data-chat-header]::af
 html[data-terminal-first] [data-app-sidebar]:focus-within::after {
   background: var(--tf-blue);
 }
-html[data-terminal-first] [data-workspace-area] {
+html[data-terminal-first] [data-right-panel-tabbar] {
+  box-shadow: inset 0 -1px var(--tf-line);
+}
+html[data-terminal-first] [data-workspace-area="panel"]:focus-within [data-right-panel-tabbar] {
+  box-shadow: inset 0 -1px var(--tf-blue);
+}
+html[data-terminal-first] [data-workspace-area],
+html[data-terminal-first] [data-workspace-keyboard-focus]:focus {
   outline: none !important;
 }
 
@@ -151,7 +193,7 @@ html[data-terminal-first]:has([data-tf-status-line])
   height: var(--tf-bar-height);
   background: var(--tf-bar);
   color: var(--tf-muted);
-  font: 12px / var(--tf-bar-height) var(--font-mono);
+  font: 13px / var(--tf-bar-height) var(--font-mono);
   white-space: nowrap;
   -webkit-app-region: no-drag;
 }
@@ -181,11 +223,62 @@ html[data-terminal-first]:has([data-tf-status-line])
   color: var(--tf-faint);
 }
 [data-tf-window]:hover {
-  background: #1a1d23;
+  background: #272c35;
 }
 [data-tf-window][aria-pressed="true"] {
   background: var(--tf-selected);
   color: var(--tf-strong);
+  box-shadow: inset 0 2px var(--tf-blue);
+}
+[data-tf-usage] {
+  display: flex;
+  flex-shrink: 0;
+  gap: 14px;
+}
+[data-tf-usage] > span + span::before {
+  content: "|";
+  margin-right: 14px;
+  color: var(--tf-line);
+}
+[data-tf-usage]:hover {
+  color: var(--tf-strong);
+}
+
+/* Shortcuts of one section, always on its bottom edge. What does not fit wraps out of sight. */
+[data-tf-hints] {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  height: 25px;
+  overflow: hidden;
+  border-top: 1px solid var(--tf-line);
+  background: var(--tf-bar);
+  padding: 0 12px;
+  color: var(--tf-muted);
+  font: 12px / 24px var(--font-mono);
+  white-space: nowrap;
+}
+[data-tf-hints] kbd,
+[data-tf-which-key] kbd {
+  color: var(--tf-cyan);
+  font: inherit;
+}
+
+/* The diff's current file, for J, K and the fold keys. */
+[data-tf-cursor] {
+  background: var(--tf-blue);
+}
+html[data-terminal-first] [data-tf-cursor][data-diff-file-key] svg {
+  color: #000;
+}
+
+/* Claude splits, with the same blue line as the other sections for the focused one. */
+[data-tf-split] + [data-tf-split] {
+  border-top: 1px solid var(--tf-line);
+}
+[data-tf-split]:focus-within [data-side-chat-pane] > :first-child {
+  border-bottom-color: var(--tf-blue);
 }
 [data-tf-dot] {
   width: 6px;

@@ -14,6 +14,7 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { lazy, Suspense, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
 import SideThreadPane from "./SideThreadPane";
+import { ClaudeSplits } from "../../terminalFirst/ClaudeSplits";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
@@ -412,17 +413,20 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
     case "thread":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (
-        <SideThreadPane
-          key={surface.id}
-          parentRef={threadRef}
-          surface={surface}
-          parentPanel={props.sideChatParentPanel}
-          onClose={() => onCloseSurface(surface)}
-          onBackToSubagents={props.onBackToSubagents}
-          onOpenInMainView={
-            props.onOpenInMainView ? () => props.onOpenInMainView?.(surface) : undefined
-          }
-        />
+        <ClaudeSplits threadRef={threadRef} active={surface} surfaces={props.surfaces}>
+          {(split) => (
+            <SideThreadPane
+              parentRef={threadRef}
+              surface={split}
+              parentPanel={props.sideChatParentPanel}
+              onClose={() => onCloseSurface(split)}
+              onBackToSubagents={props.onBackToSubagents}
+              onOpenInMainView={
+                props.onOpenInMainView ? () => props.onOpenInMainView?.(split) : undefined
+              }
+            />
+          )}
+        </ClaudeSplits>
       );
     case "linked-thread":
       return (

@@ -1,9 +1,13 @@
 import { STATIC_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
 import { describe, expect, it } from "vite-plus/test";
 
+import { type DiffCursor, moveDiffCursor } from "./diffNavigator";
 import { readTmuxReports, serverCommands, tmuxRequestTerminal, tmuxSessionName } from "./tmux";
 import {
+  DIFF_BINDINGS,
   matchVimKeys,
+  PANEL_BINDINGS,
+  TYPING_BINDINGS,
   VIM_BINDINGS,
   VIM_GROUP_LABELS,
   vimContinuations,
@@ -15,10 +19,12 @@ const key = (value: string, modifiers: Partial<KeyboardEvent> = {}) =>
 
 describe("vim keymap", () => {
   it("has no binding that another one hides", () => {
-    const keys = VIM_BINDINGS.map((binding) => binding.keys);
-    expect(new Set(keys).size).toBe(keys.length);
-    for (const prefix of keys) {
-      expect(keys.filter((other) => other.startsWith(`${prefix} `))).toEqual([]);
+    for (const bindings of [VIM_BINDINGS, TYPING_BINDINGS, [...DIFF_BINDINGS, ...PANEL_BINDINGS]]) {
+      const keys = bindings.map((binding) => binding.keys);
+      expect(new Set(keys).size).toBe(keys.length);
+      for (const prefix of keys) {
+        expect(keys.filter((other) => other.startsWith(`${prefix} `))).toEqual([]);
+      }
     }
   });
 
@@ -44,9 +50,40 @@ describe("vim keymap", () => {
   it("leaves Cmd and Option chords and named keys to the app", () => {
     expect(key("k", { metaKey: true })).toBeNull();
     expect(key("b", { altKey: true })).toBeNull();
-    expect(key("Enter")).toBeNull();
+    expect(key("ArrowDown")).toBeNull();
+    expect(key("Enter")).toBe("<CR>");
     expect(key("D", { ctrlKey: true })).toBe("<C-d>");
     expect(key(" ")).toBe("<Space>");
+  });
+});
+
+describe("diff keys", () => {
+  const changes = (...lines: number[]) =>
+    lines.map((line) => ({ line, side: "additions" as const }));
+  const files = [
+    { fileKey: "a", path: "a", collapsed: false, changes: changes(3, 9) },
+    { fileKey: "b", path: "b", collapsed: true, changes: changes(1) },
+    { fileKey: "c", path: "c", collapsed: false, changes: changes(5) },
+  ];
+  const walk = (type: "file" | "change", direction: 1 | -1, steps: number) => {
+    const stops: string[] = [];
+    let cursor: DiffCursor | null =
+      direction === 1 ? { fileKey: "a", change: -1 } : { fileKey: "c", change: 0 };
+    for (let step = 0; step < steps; step += 1) {
+      cursor = moveDiffCursor(files, cursor, { type, direction });
+      stops.push(`${cursor?.fileKey}${cursor?.change}`);
+    }
+    return stops;
+  };
+
+  it("stops at every change, and at the ends", () => {
+    expect(walk("change", 1, 5)).toEqual(["a0", "a1", "b-1", "c0", "c0"]);
+    expect(walk("change", -1, 4)).toEqual(["b-1", "a1", "a0", "a0"]);
+  });
+
+  it("goes back to a file's own header before the file above", () => {
+    expect(walk("file", 1, 3)).toEqual(["b-1", "c-1", "c-1"]);
+    expect(walk("file", -1, 4)).toEqual(["c-1", "b-1", "a-1", "a-1"]);
   });
 });
 

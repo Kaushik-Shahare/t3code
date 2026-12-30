@@ -6,15 +6,18 @@ import { GitBranchIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
+import type { ThreadDetailsUsageInput } from "../components/chat/ThreadDetailsUsage";
 import { resolveThreadStatusPill } from "../components/Sidebar.logic";
+import { toastManager } from "../components/ui/toast";
 import { usePortalContainer } from "../components/ui/portal-container";
 import { cn } from "../lib/utils";
 import { useEnvironmentLabel } from "../state/environments";
+import { ClaudeUsage } from "./ClaudeUsage";
+import { PanelHints } from "./PanelHints";
 import { useTerminalFirstStore } from "./store";
 import { serverCommands } from "./tmux";
 import { useTmuxWorkspace } from "./useTmuxWorkspace";
-import { vimContinuations } from "./vimKeymap";
-import { readVimMode } from "./vimMode";
+import { focusActiveSplit, readVimMode } from "./vimMode";
 
 const WINDOW_NAMES = ["claude", "logs", "nvim", "lazygit", "lazysql", "shell"] as const;
 const SHELLS = new Set(["zsh", "bash", "fish", "sh"]);
@@ -31,10 +34,12 @@ function subscribeToFocus(listener: () => void): () => void {
   };
 }
 
-function WhichKey({ pendingKeys }: { readonly pendingKeys: readonly string[] }) {
+function WhichKey() {
+  const continuations = useTerminalFirstStore((state) => state.continuations);
+  if (continuations.length === 0) return null;
   return (
     <div data-tf-which-key>
-      {vimContinuations(pendingKeys).map(({ key, label, group }) => (
+      {continuations.map(({ key, label, group }) => (
         <div key={key} className="flex h-6 min-w-0 items-center gap-2">
           <kbd className="w-14 shrink-0 text-right text-(--tf-cyan)">{key}</kbd>
           <span aria-hidden className="text-(--tf-faint)">
@@ -64,7 +69,7 @@ function WindowTab(props: {
       aria-pressed={props.active}
       onClick={() => props.onOpen(props.index)}
     >
-      <span className="opacity-60">{props.index}</span>
+      <span>{props.index}</span>
       {props.name}
       {props.dot && <span aria-hidden data-tf-dot={props.dot} />}
     </button>
@@ -80,6 +85,10 @@ export function TerminalFirstStatusLine(props: {
   readonly branch: string | null;
   readonly worktreePath: string | null;
   readonly onToggleTerminal: () => void;
+  /** Resolves false when no side chat started. */
+  readonly onSplitClaude: () => Promise<boolean>;
+  readonly splitDisabledReason: string | null;
+  readonly usage: ThreadDetailsUsageInput;
 }) {
   const { threadRef, shell, project, branch, worktreePath } = props;
   const gt = useGT();
@@ -95,6 +104,15 @@ export function TerminalFirstStatusLine(props: {
     worktreePath,
     serverCommands: serverCommands(props.scripts),
     onToggleTerminal: props.onToggleTerminal,
+    onSplitClaude: () => {
+      if (props.splitDisabledReason !== null) {
+        toastManager.add({ type: "info", title: props.splitDisabledReason });
+        return;
+      }
+      void props.onSplitClaude().then((opened) => {
+        if (opened) focusActiveSplit(threadRef);
+      });
+    },
   });
 
   const status = shell ? resolveThreadStatusPill({ thread: shell }) : null;
@@ -111,9 +129,9 @@ export function TerminalFirstStatusLine(props: {
     return SHELLS.has(window.command) ? "idle" : "running";
   };
 
-  return createPortal(
+  const bar = createPortal(
     <div data-tf-status-line>
-      {pendingKeys.length > 0 && <WhichKey pendingKeys={pendingKeys} />}
+      <WhichKey />
       <button
         type="button"
         data-tf-mode={vim ? mode : "off"}
@@ -152,6 +170,13 @@ export function TerminalFirstStatusLine(props: {
       <div className="ml-auto flex min-w-0 shrink items-center gap-4 px-3">
         <span className="text-(--tf-cyan)">{pendingKeys.join("")}</span>
         {status && <span className="shrink-0 text-(--warning)">{m(status.label)}</span>}
+        {activeWindow === 1 && (
+          <ClaudeUsage
+            environmentId={threadRef.environmentId}
+            cwd={worktreePath ?? project?.workspaceRoot ?? null}
+            usage={props.usage}
+          />
+        )}
         {branch && (
           <span className="flex min-w-0 items-center gap-1 text-foreground">
             <GitBranchIcon className="size-3 shrink-0" />
@@ -163,5 +188,11 @@ export function TerminalFirstStatusLine(props: {
       </div>
     </div>,
     container ?? document.body,
+  );
+  return (
+    <>
+      <PanelHints of={activeWindow === 1 ? "chat" : "terminal"} />
+      {bar}
+    </>
   );
 }

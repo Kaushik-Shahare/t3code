@@ -2,6 +2,8 @@ import { getResolvedOrResolveTheme, registerCustomTheme, type DiffsTheme } from 
 
 /** pierre-light with every syntax color darkened until it reads on every light code surface. */
 export const READABLE_LIGHT_THEME_NAME = "t3-light";
+/** pierre-dark with comments and punctuation bright enough for a dim monitor. */
+export const READABLE_DARK_THEME_NAME = "t3-dark";
 
 const MIN_CONTRAST = 4.5;
 // The darkest light code surface is a changed word on a deleted line (#f8d3d4, luminance
@@ -50,18 +52,32 @@ function readableSyntaxColor(color: string): string {
   );
 }
 
-function withReadableSyntax(theme: ZedTheme): ZedTheme {
+// Punctuation stays apart from comments, now by being the brighter of the two.
+const BRIGHTER_ON_DARK: Readonly<Record<string, string>> = {
+  "#636363": "#b4bac4",
+  "#737373": "#9ba1ad",
+};
+
+function brighterOnDark(color: string): string {
+  return BRIGHTER_ON_DARK[color.toLowerCase()] ?? color;
+}
+
+function withSyntaxColors(
+  theme: ZedTheme,
+  name: string,
+  recolor: (color: string) => string,
+): ZedTheme {
   const syntax = Object.fromEntries(
     Object.entries(theme.style.syntax ?? {}).map(([scope, style]) => [
       scope,
       typeof style === "string"
-        ? readableSyntaxColor(style)
+        ? recolor(style)
         : style.color
-          ? { ...style, color: readableSyntaxColor(style.color) }
+          ? { ...style, color: recolor(style.color) }
           : style,
     ]),
   );
-  return { ...theme, name: READABLE_LIGHT_THEME_NAME, style: { ...theme.style, syntax } };
+  return { ...theme, name, style: { ...theme.style, syntax } };
 }
 
 // Themes resolve on the main thread and reach the diff workers already resolved.
@@ -70,7 +86,35 @@ registerCustomTheme(
   async () => {
     const base = await getResolvedOrResolveTheme("pierre-light", "highlights");
     if (!base.zed) throw new Error("pierre-light has no Highlights palette");
-    return withReadableSyntax(base.zed);
+    return withSyntaxColors(base.zed, READABLE_LIGHT_THEME_NAME, readableSyntaxColor);
   },
   "zed",
+);
+registerCustomTheme(
+  READABLE_DARK_THEME_NAME,
+  async () => {
+    const base = await getResolvedOrResolveTheme("pierre-dark", "highlights");
+    if (!base.zed) throw new Error("pierre-dark has no Highlights palette");
+    return withSyntaxColors(base.zed, READABLE_DARK_THEME_NAME, brighterOnDark);
+  },
+  "zed",
+);
+// Only tests highlight with Shiki, which reads a separate palette under the same name.
+registerCustomTheme(
+  READABLE_DARK_THEME_NAME,
+  async () => {
+    const { textmate } = await getResolvedOrResolveTheme("pierre-dark", "shiki-js");
+    if (!textmate) throw new Error("pierre-dark has no TextMate palette");
+    return {
+      ...textmate,
+      name: READABLE_DARK_THEME_NAME,
+      settings: textmate.settings.map((rule) => ({
+        ...rule,
+        settings: rule.settings.foreground
+          ? { ...rule.settings, foreground: brighterOnDark(rule.settings.foreground) }
+          : rule.settings,
+      })),
+    };
+  },
+  "textmate",
 );

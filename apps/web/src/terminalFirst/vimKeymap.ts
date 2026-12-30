@@ -1,5 +1,6 @@
 import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
 
+import type { DiffMove } from "./diffNavigator";
 import type { TmuxKey } from "./tmux";
 
 export type VimAction =
@@ -25,7 +26,20 @@ export type VimAction =
   | { readonly type: "sidebar"; readonly change: "open" | "focus" }
   | { readonly type: "tree"; readonly key: "ArrowLeft" | "ArrowRight" }
   | { readonly type: "window"; readonly index: number }
-  | { readonly type: "tmux"; readonly key: TmuxKey };
+  | { readonly type: "tmux"; readonly key: TmuxKey }
+  /** The next or previous window that is open, from the chat. */
+  | { readonly type: "cycle-window"; readonly direction: 1 | -1 }
+  /** Another Claude beside this one; in a terminal window, a tmux split. */
+  | { readonly type: "split"; readonly key: "split-right" | "split-down" }
+  | {
+      readonly type: "panel";
+      readonly change: "close" | "close-tab" | "zoom" | "next" | "previous";
+    }
+  | { readonly type: "diff"; readonly move: DiffMove }
+  | { readonly type: "normal" }
+  /** Leaves the key to the focused field. */
+  | { readonly type: "pass" }
+  | { readonly type: "hints" };
 
 export interface VimBinding {
   /** Tokens separated by spaces: `<Space> f f`, `g g`, `<C-d>`. */
@@ -50,8 +64,71 @@ const window = (key: string, index: number, label: string): VimBinding =>
 const tmux = (key: string, tmuxKey: TmuxKey, label: string): VimBinding =>
   act(key, label, { type: "tmux", key: tmuxKey });
 
+/** tmux's prefix, outside a terminal. In a terminal the keys go to tmux itself. */
+const PREFIX_BINDINGS: readonly VimBinding[] = [
+  window("<C-a> 1", 1, "Claude"),
+  window("<C-a> 2", 2, "Server logs"),
+  window("<C-a> 3", 3, "Neovim"),
+  window("<C-a> 4", 4, "lazygit"),
+  window("<C-a> 5", 5, "lazysql"),
+  window("<C-a> 6", 6, "Shell"),
+  window("<C-a> 7", 7, "Window 7"),
+  window("<C-a> 8", 8, "Window 8"),
+  window("<C-a> 9", 9, "Window 9"),
+  act("<C-a> n", "Next window", { type: "cycle-window", direction: 1 }),
+  act("<C-a> p", "Previous window", { type: "cycle-window", direction: -1 }),
+  tmux("<C-a> c", "new-window", "New shell window"),
+  act("<C-a> %", "Split: another Claude", { type: "split", key: "split-right" }),
+  act("<C-a> |", "Split: another Claude", { type: "split", key: "split-right" }),
+  act('<C-a> "', "Split: another Claude", { type: "split", key: "split-down" }),
+  act("<C-a> -", "Split: another Claude", { type: "split", key: "split-down" }),
+  act("<C-a> x", "Close split or panel tab", { type: "panel", change: "close-tab" }),
+  act("<C-a> z", "Zoom panel", { type: "panel", change: "zoom" }),
+  act("<C-a> [", "Normal mode", { type: "normal" }),
+  act("<C-a> <C-a>", "Start of line", { type: "pass" }),
+];
+
+/** Work while typing in a message box too, like tmux's own keys. */
+export const TYPING_BINDINGS: readonly VimBinding[] = [
+  ...PREFIX_BINDINGS,
+  act("<C-h>", "Focus left", { type: "focus", direction: "left" }),
+  act("<C-k>", "Focus up", { type: "focus", direction: "up" }),
+  act("<C-l>", "Focus right", { type: "focus", direction: "right" }),
+];
+
+/** Only with the right panel focused; they win over the keys below. */
+export const PANEL_BINDINGS: readonly VimBinding[] = [
+  act("q", "Close panel", { type: "panel", change: "close" }),
+  act("L", "Next panel tab", { type: "panel", change: "next" }),
+  act("H", "Previous panel tab", { type: "panel", change: "previous" }),
+];
+
+const diff = (key: string, label: string, move: DiffMove): VimBinding =>
+  act(key, label, { type: "diff", move });
+
+/** Only with a diff focused; vim's own fold and change motions. */
+export const DIFF_BINDINGS: readonly VimBinding[] = [
+  diff("J", "Next file", { type: "file", direction: 1 }),
+  diff("K", "Previous file", { type: "file", direction: -1 }),
+  diff("] f", "Next file", { type: "file", direction: 1 }),
+  diff("[ f", "Previous file", { type: "file", direction: -1 }),
+  diff("] c", "Next change", { type: "change", direction: 1 }),
+  diff("[ c", "Previous change", { type: "change", direction: -1 }),
+  diff("o", "Fold or unfold file", { type: "fold", change: "toggle" }),
+  diff("<CR>", "Fold or unfold file", { type: "fold", change: "toggle" }),
+  diff("z a", "Fold or unfold file", { type: "fold", change: "toggle" }),
+  diff("h", "Fold file", { type: "fold", change: "close" }),
+  diff("z c", "Fold file", { type: "fold", change: "close" }),
+  diff("l", "Unfold file", { type: "fold", change: "open" }),
+  diff("z o", "Unfold file", { type: "fold", change: "open" }),
+  diff("z M", "Fold all files", { type: "fold-all", collapsed: true }),
+  diff("z R", "Unfold all files", { type: "fold-all", collapsed: false }),
+  diff("e", "Open file in Neovim", { type: "open" }),
+];
+
 /** Leader follows AstroNvim's mnemonics where T3 Code has an equivalent. */
 export const VIM_BINDINGS: readonly VimBinding[] = [
+  ...PREFIX_BINDINGS,
   act("i", "Insert (message box)", { type: "insert" }),
   act("a", "Insert (message box)", { type: "insert" }),
   act("j", "Scroll or move down", { type: "scroll", amount: "line", direction: 1 }),
@@ -94,7 +171,10 @@ export const VIM_BINDINGS: readonly VimBinding[] = [
   command("<Space> n", "chat.new", "New thread"),
   command("<Space> c", "rightPanel.close", "Close panel tab"),
   command("<Space> b", "rightPanel.toggle", "Toggle right panel"),
-  command("<Space> p", "preview.toggle", "Toggle browser preview"),
+  command("<Space> i", "threadPanel.toggle", "Thread details"),
+  command("<Space> p", "preview.toggle", "Browser"),
+  act("<Space> v", "Split: another Claude", { type: "split", key: "split-right" }),
+  act("<Space> ?", "Show or hide shortcut hints", { type: "hints" }),
   act("<Space> z", "Zoom terminal (full / split)", { type: "toggle-layout" }),
   act("<Space> ,", "Settings", { type: "navigate", to: "/settings" }),
 
@@ -147,7 +227,9 @@ export const VIM_GROUP_LABELS: Readonly<Record<string, string>> = {
 export function vimToken(
   event: Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "metaKey">,
 ): string | null {
-  if (event.altKey || event.metaKey || event.key.length !== 1) return null;
+  if (event.altKey || event.metaKey) return null;
+  if (event.key === "Enter" && !event.ctrlKey) return "<CR>";
+  if (event.key.length !== 1) return null;
   if (event.ctrlKey) return `<C-${event.key.toLowerCase()}>`;
   return event.key === " " ? "<Space>" : event.key;
 }
@@ -157,11 +239,15 @@ export type VimMatch =
   | { readonly type: "pending" }
   | { readonly type: "none" };
 
-export function matchVimKeys(tokens: readonly string[]): VimMatch {
+/** With `bindings` from most to least specific, the first that has the keys decides. */
+export function matchVimKeys(
+  tokens: readonly string[],
+  bindings: readonly VimBinding[] = VIM_BINDINGS,
+): VimMatch {
   const typed = tokens.join(" ");
-  const binding = VIM_BINDINGS.find((candidate) => candidate.keys === typed);
+  const binding = bindings.find((candidate) => candidate.keys === typed);
   if (binding) return { type: "match", binding };
-  return VIM_BINDINGS.some((candidate) => candidate.keys.startsWith(`${typed} `))
+  return bindings.some((candidate) => candidate.keys.startsWith(`${typed} `))
     ? { type: "pending" }
     : { type: "none" };
 }
@@ -169,14 +255,21 @@ export function matchVimKeys(tokens: readonly string[]): VimMatch {
 /** The keys that can follow `tokens`, for the which-key popup. */
 export function vimContinuations(
   tokens: readonly string[],
+  bindings: readonly VimBinding[] = VIM_BINDINGS,
 ): ReadonlyArray<{ readonly key: string; readonly label: string; readonly group: boolean }> {
   const prefix = `${tokens.join(" ")} `;
   const found = new Map<string, { key: string; label: string; group: boolean }>();
-  for (const { keys, label } of VIM_BINDINGS) {
+  for (const { keys, label } of bindings) {
     if (!keys.startsWith(prefix)) continue;
     const [key, ...rest] = keys.slice(prefix.length).split(" ");
     if (key === undefined || found.has(key)) continue;
     const group = rest.length > 0;
+    // Aliases share a row.
+    const alias = [...found.values()].find((entry) => !group && entry.label === label);
+    if (alias) {
+      alias.key += ` ${key}`;
+      continue;
+    }
     found.set(key, { key, group, label: group ? (VIM_GROUP_LABELS[prefix + key] ?? "") : label });
   }
   return [...found.values()];

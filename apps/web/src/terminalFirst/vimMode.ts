@@ -1,3 +1,5 @@
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import {
   ESCAPE_LAYER_SELECTOR,
@@ -7,12 +9,28 @@ import { isEditableFocused } from "../lib/editableFocus";
 import { FILE_PREVIEW_DIALOG_ID } from "../lib/previewFocus";
 import { requestWorkspaceFocus } from "../lib/workspaceFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
+import {
+  selectActiveRightPanel,
+  selectThreadRightPanelState,
+  useRightPanelStore,
+} from "../rightPanelStore";
 import type { AppRouter } from "../router";
 import { isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { forcedCommandFor, runAppCommand } from "./forcedCommand";
+import { diffNavigator } from "./diffNavigator";
 import { useTerminalFirstStore } from "./store";
 import { terminalFirstThread } from "./threadBridge";
-import { matchVimKeys, type VimAction, vimToken } from "./vimKeymap";
+import {
+  DIFF_BINDINGS,
+  matchVimKeys,
+  PANEL_BINDINGS,
+  TYPING_BINDINGS,
+  VIM_BINDINGS,
+  type VimAction,
+  type VimBinding,
+  vimContinuations,
+  vimToken,
+} from "./vimKeymap";
 
 export type VimMode = "normal" | "insert" | "terminal";
 
@@ -32,6 +50,41 @@ function terminalCoversChat(): boolean {
   );
 }
 
+/** The Claude split the focus is in, if any. Its areas have the same names as the main chat's. */
+const focusedSplit = () =>
+  document.activeElement?.closest<HTMLElement>("[data-side-chat-pane]") ?? null;
+const inPanel = () => document.activeElement?.closest('[data-workspace-area="panel"]') != null;
+
+function rightPanel() {
+  const threadRef = terminalFirstThread.current?.threadRef ?? null;
+  const { byThreadKey } = useRightPanelStore.getState();
+  return { threadRef, ...selectThreadRightPanelState(byThreadKey, threadRef) };
+}
+
+const COMPOSER_INPUT = '[data-workspace-area="composer"] [contenteditable="true"]';
+const CONVERSATION = '[data-workspace-area="conversation"]';
+
+function focusIn(scope: ParentNode, selector: string): boolean {
+  const target = scope.querySelector<HTMLElement>(selector);
+  const inner = target?.querySelector<HTMLElement>("[data-workspace-focus-default]") ?? target;
+  inner?.focus({ preventScroll: true });
+  return inner !== null && document.activeElement === inner;
+}
+
+/** Puts the cursor in a new split's message box once it is on screen. */
+export function focusActiveSplit(threadRef: ScopedThreadRef): void {
+  const { activeSurfaceId } = selectThreadRightPanelState(
+    useRightPanelStore.getState().byThreadKey,
+    threadRef,
+  );
+  if (!activeSurfaceId?.startsWith("thread:")) return;
+  const threadId = CSS.escape(activeSurfaceId.slice("thread:".length));
+  requestWorkspaceFocus({
+    area: "panel",
+    selector: `[data-side-chat-pane="${threadId}"] ${COMPOSER_INPUT}`,
+  });
+}
+
 function consume(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -48,9 +101,11 @@ function enterNormalMode(): void {
   }
   // Straight to the conversation: focus that rests nowhere for a frame is sent back to the message
   // box, and the next key would still be typed there.
-  const conversation = terminalCoversChat()
-    ? null
-    : document.querySelector<HTMLElement>('[data-workspace-area="conversation"]');
+  const split = focusedSplit();
+  const conversation =
+    split === null && terminalCoversChat()
+      ? null
+      : (split ?? document).querySelector<HTMLElement>(CONVERSATION);
   const target =
     conversation?.querySelector<HTMLElement>("[data-workspace-focus-default]") ?? conversation;
   target?.focus({ preventScroll: true });
@@ -64,8 +119,10 @@ function toggleTerminalFocus(): void {
 
 /** The element j/k and friends scroll: the focused area's, or the conversation's. */
 function scrollTarget(area: Element | null): HTMLElement | null {
-  const root =
-    area?.getAttribute("data-workspace-area") === "panel"
+  const split = focusedSplit();
+  const root = split
+    ? split.querySelector("[data-thread-find-key]")
+    : area?.getAttribute("data-workspace-area") === "panel"
       ? area
       : (document.querySelector("[data-app-modal]") ??
         document.querySelector("[data-thread-find-key]"));
@@ -88,8 +145,37 @@ const ARROW = { 1: "ArrowDown", [-1]: "ArrowUp" } as const;
 
 function pressKey(target: Element, key: string): void {
   target.dispatchEvent(
-    new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true, view: window }),
+    new KeyboardEvent("keydown", {
+      key,
+      code: key,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      view: window,
+    }),
   );
+}
+
+/** The focused row of a file tree. Trees live in a shadow root and move with the arrow keys. */
+function focusedTreeRow(): Element | null {
+  if (!inPanel()) return null;
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active?.closest('[role="tree"], [role="treeitem"]') ? active : null;
+}
+
+/** With the files panel focused but no row, the first key goes to its tree. */
+function enterTree(): boolean {
+  const { byThreadKey } = useRightPanelStore.getState();
+  if (!inPanel() || selectActiveRightPanel(byThreadKey, rightPanel().threadRef) !== "files")
+    return false;
+  for (const host of document.querySelectorAll('[data-workspace-area="panel"] *')) {
+    const row = host.shadowRoot?.querySelector<HTMLElement>('[role="treeitem"]');
+    if (!row) continue;
+    row.focus();
+    return true;
+  }
+  return false;
 }
 
 function scroll({ amount, direction }: Extract<VimAction, { type: "scroll" }>): void {
@@ -100,7 +186,15 @@ function scroll({ amount, direction }: Extract<VimAction, { type: "scroll" }>): 
     pressKey(active, ARROW[direction]);
     return;
   }
-  if (terminalCoversChat() && area?.getAttribute("data-workspace-area") !== "panel") return;
+  if (amount === "line") {
+    const row = focusedTreeRow();
+    if (row) {
+      pressKey(row, ARROW[direction]);
+      return;
+    }
+    if (enterTree()) return;
+  }
+  if (terminalCoversChat() && !inPanel()) return;
   const target = scrollTarget(area);
   if (!target) return;
   // The timeline stops or resumes following a running turn on navigation keys, not on scrollBy.
@@ -123,7 +217,7 @@ const sidebarVisit = { from: null as string | null, opened: false };
 
 function enterSidebar(): void {
   if (focusedArea() === "sidebar") return;
-  sidebarVisit.from = focusedArea();
+  sidebarVisit.from = inPanel() ? "panel" : focusedArea();
   sidebarVisit.opened = !sidebarOpen();
   if (sidebarVisit.opened) runAppCommand("sidebar.toggle");
   requestWorkspaceFocus({ area: "sidebar" });
@@ -133,7 +227,9 @@ function focusMain(from: string | null = null): void {
   if (terminalCoversChat() || from === "terminal") {
     if (terminalFirstThread.current?.focusTerminal()) return;
   }
-  requestWorkspaceFocus({ area: from === "panel" ? "panel" : "conversation" });
+  requestWorkspaceFocus({
+    area: from === "panel" || from === "composer" ? from : "conversation",
+  });
 }
 
 /** A sidebar that was only opened to look at closes again. */
@@ -165,29 +261,77 @@ export function handleTmuxSignal(
   else if (Date.now() - lastTerminalKeyAt > 1_500 || readVimMode() !== "terminal") return;
   else if (signal === "left") enterSidebar();
   else if (signal === "chat") thread.openWindow(1);
-  else if (document.querySelector('[data-workspace-area="panel"]')) {
-    requestWorkspaceFocus({ area: "panel" });
-  } // Nothing on the right: Ctrl+L keeps clearing the screen.
+  else if (rightPanel().isOpen) focusPanel(false);
+  // Nothing on the right: Ctrl+L keeps clearing the screen.
   else thread.pressTmuxKey("ctrl-l");
 }
 
+/** Typing in one Claude and moving to another keeps you typing, as between tmux panes. */
+function focusPanel(typing: boolean): void {
+  const split = typing ? document.querySelector("[data-tf-split]") : null;
+  if (!split || !focusIn(split, COMPOSER_INPUT)) requestWorkspaceFocus({ area: "panel" });
+}
+
+function splitBeside(direction: 1 | -1): Element | null {
+  const current = document.activeElement?.closest("[data-tf-split]");
+  const splits = [...document.querySelectorAll("[data-tf-split]")];
+  return current ? (splits[splits.indexOf(current) + direction] ?? null) : null;
+}
+
 function moveFocus(direction: Extract<VimAction, { type: "focus" }>["direction"]): void {
+  const typing = readVimMode() === "insert";
   switch (direction) {
     case "left":
-      if (focusedArea() === "panel") focusMain();
-      else enterSidebar();
+      if (!inPanel()) enterSidebar();
+      else focusMain(typing ? "composer" : null);
       return;
     case "right":
       if (focusedArea() === "sidebar") leaveSidebar();
-      else if (document.querySelector('[data-workspace-area="panel"]'))
-        requestWorkspaceFocus({ area: "panel" });
+      else if (inPanel()) return;
+      else if (rightPanel().isOpen) focusPanel(typing);
+      else runAppCommand("rightPanel.toggle");
       return;
     case "up":
-      if (!terminalCoversChat()) requestWorkspaceFocus({ area: "conversation" });
-      return;
-    case "down":
-      if (!terminalFirstThread.current?.focusTerminal())
+    case "down": {
+      const beside = splitBeside(direction === "up" ? -1 : 1);
+      if (beside) {
+        focusIn(beside, typing ? COMPOSER_INPUT : CONVERSATION);
+        return;
+      }
+      const split = focusedSplit();
+      if (split) {
+        if (!typing) focusIn(split, direction === "up" ? CONVERSATION : COMPOSER_INPUT);
+      } else if (direction === "up") {
+        if (!terminalCoversChat()) requestWorkspaceFocus({ area: "conversation" });
+      } else if (!terminalFirstThread.current?.focusTerminal()) {
         requestWorkspaceFocus({ area: "composer" });
+      }
+    }
+  }
+}
+
+function changePanel(change: Extract<VimAction, { type: "panel" }>["change"]): void {
+  const { threadRef, isOpen, surfaces, activeSurfaceId } = rightPanel();
+  if (!isOpen || !threadRef) return;
+  switch (change) {
+    case "close":
+      runAppCommand("rightPanel.toggle");
+      focusMain();
+      return;
+    case "close-tab":
+      runAppCommand("rightPanel.close");
+      return;
+    case "zoom":
+      runAppCommand("rightPanel.toggleMaximized");
+      return;
+    case "next":
+    case "previous": {
+      const at = surfaces.findIndex(({ id }) => id === activeSurfaceId);
+      const next = surfaces.at((at + (change === "next" ? 1 : -1)) % surfaces.length);
+      if (!next) return;
+      useRightPanelStore.getState().activateSurface(threadRef, next.id);
+      requestWorkspaceFocus({ area: "panel" });
+    }
   }
 }
 
@@ -207,7 +351,8 @@ function runAction(action: VimAction, router: AppRouter): void {
       moveFocus(action.direction);
       return;
     case "insert":
-      if (terminalCoversChat()) terminalFirstThread.current?.focusTerminal();
+      if (focusedSplit()) focusIn(focusedSplit()!, COMPOSER_INPUT);
+      else if (terminalCoversChat()) terminalFirstThread.current?.focusTerminal();
       else requestWorkspaceFocus({ area: "composer" });
       return;
     case "toggle-layout":
@@ -221,12 +366,34 @@ function runAction(action: VimAction, router: AppRouter): void {
     case "tree":
       if (focusedArea() === "sidebar" && document.activeElement)
         pressKey(document.activeElement, action.key);
+      else if (focusedTreeRow()) pressKey(focusedTreeRow()!, action.key);
       return;
     case "window":
       terminalFirstThread.current?.openWindow(action.index);
       return;
     case "tmux":
       terminalFirstThread.current?.pressTmuxKey(action.key);
+      return;
+    case "cycle-window":
+      terminalFirstThread.current?.cycleWindow(action.direction);
+      return;
+    case "split":
+      if (terminalCoversChat() && !inPanel()) terminalFirstThread.current?.pressTmuxKey(action.key);
+      else terminalFirstThread.current?.splitClaude();
+      return;
+    case "panel":
+      changePanel(action.change);
+      return;
+    case "diff":
+      diffNavigator.current?.(action.move);
+      return;
+    case "normal":
+      enterNormalMode();
+      return;
+    case "hints":
+      store.toggleHints();
+      return;
+    case "pass":
   }
 }
 
@@ -243,10 +410,20 @@ function appOwnsKey(event: KeyboardEvent): boolean {
   return event.key !== " " && letters?.toLowerCase().includes(event.key.toLowerCase()) === true;
 }
 
+/** Most specific first: a diff's keys, any panel's, then the ones that work everywhere. */
+function normalBindings(): readonly VimBinding[] {
+  if (!inPanel()) return VIM_BINDINGS;
+  const { byThreadKey } = useRightPanelStore.getState();
+  const kind = selectActiveRightPanel(byThreadKey, rightPanel().threadRef);
+  if (kind === "diff") return [...DIFF_BINDINGS, ...PANEL_BINDINGS, ...VIM_BINDINGS];
+  return kind === "thread" ? VIM_BINDINGS : [...PANEL_BINDINGS, ...VIM_BINDINGS];
+}
+
 export function installVimMode(router: AppRouter): () => void {
-  const setPending = (keys: readonly string[]) => {
+  const setPending = (keys: readonly string[], bindings?: readonly VimBinding[]) => {
     const store = useTerminalFirstStore.getState();
-    if (keys.length > 0 || store.pendingKeys.length > 0) store.setPendingKeys(keys);
+    if (keys.length > 0) store.setPendingKeys(keys, vimContinuations(keys, bindings));
+    else if (store.pendingKeys.length > 0) store.setPendingKeys(keys);
   };
 
   // A focused button clicks when Space is released, even if its keydown was consumed.
@@ -277,19 +454,13 @@ export function installVimMode(router: AppRouter): () => void {
       if (!event.repeat) toggleTerminalFocus();
       return;
     }
-    if (event.metaKey && !event.ctrlKey && !event.altKey && /^[1-9]$/.test(event.key)) {
-      const thread = terminalFirstThread.current;
-      if (!thread || document.querySelector("[data-app-modal]")) return;
-      consume(event);
-      setPending([]);
-      if (!event.repeat) thread.openWindow(Number(event.key));
-      return;
-    }
     if (readVimMode() === "terminal") lastTerminalKeyAt = Date.now();
     const pageHasKeys =
       document.activeElement?.tagName === "WEBVIEW" ||
       document.getElementById(FILE_PREVIEW_DIALOG_ID) !== null;
-    if (pageHasKeys || readVimMode() !== "normal") {
+    const mode = readVimMode();
+    const typing = mode === "insert" && focusedArea() === "composer";
+    if (pageHasKeys || (mode !== "normal" && !typing)) {
       setPending([]);
       return;
     }
@@ -300,20 +471,32 @@ export function installVimMode(router: AppRouter): () => void {
       return;
     }
     const token = vimToken(event);
-    if (token === null) return;
+    if (token === null) {
+      setPending([]);
+      return;
+    }
     const leading = pendingKeys.length === 0;
-    if (leading && appOwnsKey(event)) return;
+    if (leading && !typing && appOwnsKey(event)) return;
     // Settings, Usage and Pull Requests keep their own single-key shortcuts.
     const inChat =
       document.querySelector("[data-chat-column]") !== null &&
       document.querySelector("[data-app-modal]") === null;
     if (leading && !inChat && token !== "<Space>" && token !== ":") return;
 
-    const match = matchVimKeys([...pendingKeys, token]);
+    const bindings = typing ? TYPING_BINDINGS : normalBindings();
+    const match = matchVimKeys([...pendingKeys, token], bindings);
+    // Text, and Enter on whatever has focus.
+    if (leading && match.type === "none" && (typing || token === "<CR>")) return;
+    // Alone, Ctrl+K keeps deleting to the end of the line.
+    if (typing && token === "<C-k>" && leading && !splitBeside(-1)) return;
+    if (match.type === "match" && match.binding.action.type === "pass") {
+      setPending([]);
+      return;
+    }
     if (token === "<Space>") swallowSpaceUp = true;
     if (match.type === "pending") {
       consume(event);
-      setPending([...pendingKeys, token]);
+      setPending([...pendingKeys, token], bindings);
       return;
     }
     if (match.type === "none") {
@@ -325,7 +508,7 @@ export function installVimMode(router: AppRouter): () => void {
     consume(event);
     setPending([]);
     const { action } = match.binding;
-    if (event.repeat && action.type !== "scroll") return;
+    if (event.repeat && action.type !== "scroll" && action.type !== "diff") return;
     runAction(action, router);
   };
 

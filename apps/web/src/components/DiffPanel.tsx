@@ -1,7 +1,7 @@
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
+import type { FileDiffContentsLoader, FileDiffMetadata, SelectedLineRange } from "@pierre/diffs";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -33,6 +33,8 @@ import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInPreferredEditor } from "../editorPreferences";
+import { openInNeovim } from "../terminalFirst/openFile";
+import { DiffNavigator, useDiffCursor } from "../terminalFirst/diffNavigator";
 import { useFileContextMenuHandler } from "../fileContextMenu";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import {
@@ -179,6 +181,7 @@ const DiffFileCollapseToggle = memo(function DiffFileCollapseToggle({
   onLoadFile: (filePath: string) => void;
 }) {
   const gt = useGT();
+  const underCursor = useDiffCursor(({ cursor }) => cursor?.fileKey === fileKey);
   return (
     <SharedTooltipTrigger
       render={
@@ -201,6 +204,7 @@ const DiffFileCollapseToggle = memo(function DiffFileCollapseToggle({
             );
           }}
           data-diff-file-key={fileKey}
+          data-tf-cursor={underCursor || undefined}
           onClick={(event) => {
             event.stopPropagation();
             onToggle(fileKey);
@@ -1274,6 +1278,37 @@ export default function DiffPanel({
     });
   });
 
+  const revealFromKeys = useStableCallback(
+    (fileKey: string, range: SelectedLineRange | undefined) => {
+      codeViewScroll.discard();
+      codeViewReveal.request(fileKey, range);
+    },
+  );
+  const setAllCollapsed = useStableCallback((collapsed: boolean) => {
+    codeViewScroll.discard();
+    updateCollapsedDiffFiles(() => (collapsed ? new Set(shownFileKeys) : new Set()));
+  });
+  const openInNeovimFromKeys = (filePath: string, line: number | null) => {
+    const repositoryFile = repositoryFileTarget(filePath);
+    const folder = repositoryFile?.cwd ?? activeCwd;
+    const relativePath = repositoryFile
+      ? repositoryFile.path
+      : resolveDiffPathForWorkspace({
+          filePath,
+          workspaceRoot: activeCwd,
+          repositoryRoot: activeRepositoryRoot,
+        });
+    const opened =
+      panelThreadRef !== null &&
+      folder !== undefined &&
+      relativePath !== null &&
+      openInNeovim(
+        panelThreadRef.environmentId,
+        `${joinDiffFilePath(folder, relativePath)}${line === null ? "" : `:${line}`}`,
+      );
+    if (!opened) openDiffFile(filePath);
+  };
+
   const toggleDiffFileCollapse = () => {
     codeViewScroll.discard();
     updateCollapsedDiffFiles((current) => toggleAllDiffFiles(shownFileKeys, current));
@@ -1360,7 +1395,6 @@ export default function DiffPanel({
               repositorySections.length > 0 && "min-w-14 shrink",
             )}
             aria-label={gt`Diff scope: ${{ scope: selectedScopeLabel }}`}
-            data-workspace-focus-default
           >
             <span className="truncate" dir={textDirection(selectedScopeLabel)}>
               {selectedScopeLabel}
@@ -1978,7 +2012,12 @@ export default function DiffPanel({
         )
       ) : (
         <>
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
+          <div
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none"
+            // The diff keys work from here, so opening the panel lands on the diff, not its toolbar.
+            tabIndex={-1}
+            data-workspace-focus-default
+          >
             {preview?.incomplete && (selectedPatchError || !isLoadingSelectedPatch) && (
               <p className="shrink-0 border-b border-border/70 bg-muted/40 px-3 py-1.5 text-2xs text-muted-foreground">
                 {selectedPatchError
@@ -2087,6 +2126,14 @@ export default function DiffPanel({
                     );
                   }}
                 >
+                  <DiffNavigator
+                    files={codeViewFiles}
+                    reveal={revealFromKeys}
+                    // A file not loaded yet shows as folded; its button's own path loads it.
+                    toggleCollapsed={toggleDiffFileCollapsed}
+                    setAllCollapsed={setAllCollapsed}
+                    openFile={openInNeovimFromKeys}
+                  />
                   <AnnotatableCodeView
                     key={collapseScopeKey ?? reviewSectionId}
                     environmentId={activeThread?.environmentId}

@@ -336,7 +336,8 @@ const EMPTY_THREAD_STATE: ThreadRightPanelState = {
 };
 
 const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
-  inlineOpen: true,
+  // The status bar has the host and branch, so the chat gets the card's column.
+  inlineOpen: false,
   popoverOpen: false,
 };
 

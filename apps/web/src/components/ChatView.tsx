@@ -4934,6 +4934,14 @@ export default function ChatView(props: ChatViewProps) {
             branch={activeThread.branch}
             worktreePath={activeThread.worktreePath}
             onToggleTerminal={toggleTerminalVisibilityStable}
+            onSplitClaude={sendSideChatStable}
+            splitDisabledReason={sideChatDisabledReason}
+            usage={{
+              providerInstanceId: activeProviderInstanceId,
+              model: activeUsageModel,
+              sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
+              contextWindow: activeContextWindow,
+            }}
           />
         ) : null}
         {activeThreadRef && !embedded ? (

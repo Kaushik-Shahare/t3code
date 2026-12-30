@@ -46,6 +46,7 @@ import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPr
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
+import { PanelHints } from "../../terminalFirst/PanelHints";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
@@ -374,15 +375,18 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   isElectron: boolean;
 }) {
   return (
-    <SidebarFooter className="@container">
-      {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
-      <div className="-mb-1 flex flex-col gap-2 empty:hidden">
-        <SidebarProviderUpdatePill />
-        <SidebarUpdateArchitectureWarning />
-      </div>
-      <div className={cn(isElectron && "drag-region")}>
-        <SidebarUtilityMenu />
-      </div>
-    </SidebarFooter>
+    <>
+      <SidebarFooter className="@container">
+        {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
+        <div className="-mb-1 flex flex-col gap-2 empty:hidden">
+          <SidebarProviderUpdatePill />
+          <SidebarUpdateArchitectureWarning />
+        </div>
+        <div className={cn(isElectron && "drag-region")}>
+          <SidebarUtilityMenu />
+        </div>
+      </SidebarFooter>
+      <PanelHints of="sidebar" />
+    </>
   );
 });
