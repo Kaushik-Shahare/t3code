@@ -19,12 +19,14 @@ import { QuitHoldOverlay } from "./components/QuitHoldOverlay";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { AppAtomRegistryProvider } from "./rpc/atomRegistry";
 import type { AppRouter } from "./router";
+import { installTerminalFirst } from "./terminalFirst/install";
 
 function AppNotifications({ router }: { readonly router: AppRouter }) {
   const m = useStableCallback(useMessages());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep notification history and shortcut registrations across language changes.
   useEffect(() => {
     const stop = [
+      installTerminalFirst(router),
       installChatRouteCommands(router, m),
       installCommandPaletteCommands(router, { messages: m }),
       startBackgroundThreadAnnouncements(appAtomRegistry, router, m),

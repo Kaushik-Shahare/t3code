@@ -20,6 +20,7 @@ import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/erro
 import { shellEnvironment } from "./state/shell";
 import { useAtomCommand } from "./state/use-atom-command";
 import { readEnvironmentScope } from "./state/session";
+import { openInNeovim } from "./terminalFirst/openFile";
 
 const LAST_EDITOR_KEY = "t3code:last-editor";
 
@@ -122,6 +123,8 @@ export function useOpenInPreferredEditor(
         ),
       );
     }
+    if (openInNeovim(environmentId, targetPath))
+      return AsyncResult.success(availableEditors[0] ?? "vscode");
     if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
       return AsyncResult.failure(
         Cause.fail(

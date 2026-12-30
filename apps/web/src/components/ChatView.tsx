@@ -481,6 +481,7 @@ import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
+import { TerminalFirstStatusLine } from "../terminalFirst/StatusLine";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
@@ -4263,7 +4264,7 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
-        <div className="relative flex min-h-0 min-w-0 flex-1">
+        <div data-tf-chat className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{
               skills: timelineSkills,
@@ -4924,6 +4925,17 @@ export default function ChatView(props: ChatViewProps) {
             onAddTerminalContext={addTerminalContextToDraftStable}
           />
         )}
+        {activeThreadRef && !embedded ? (
+          <TerminalFirstStatusLine
+            threadRef={activeThreadRef}
+            shell={activeThreadShell}
+            project={activeProject ?? null}
+            scripts={activeProjectScripts}
+            branch={activeThread.branch}
+            worktreePath={activeThread.worktreePath}
+            onToggleTerminal={toggleTerminalVisibilityStable}
+          />
+        ) : null}
         {activeThreadRef && !embedded ? (
           <RightPanelTerminalReconciler threadRef={activeThreadRef} />
         ) : null}

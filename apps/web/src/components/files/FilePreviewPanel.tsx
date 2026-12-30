@@ -76,7 +76,7 @@ import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { useOpenAssetUrlState } from "~/assets/openAssetUrl";
 import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
 import { dismissChatOverlaysIn } from "~/components/chat/dismissChatOverlaysIn";
-import { OpenInPicker } from "~/components/chat/OpenInPicker";
+import { OpenInPicker } from "~/terminalFirst/OpenInNeovim";
 import { fileManagerActionForPath } from "~/components/chat/OpenInPicker.logic";
 import { MediaVideoPlayer } from "~/components/media/MediaVideoPlayer";
 import { MediaActions, type MediaActionSource } from "~/components/media/MediaActions";

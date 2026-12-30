@@ -27,6 +27,7 @@ import {
 import { isElectron } from "./env";
 import { isEditableFocused } from "./lib/editableFocus";
 import { projectScriptIdFromCommand } from "./projectScripts";
+import { forcedCommandFor } from "./terminalFirst/forcedCommand";
 import { getKeyboardLayoutMap } from "@t3tools/shared/keyboardLayout";
 
 export type { ShortcutModifierStateLike } from "@t3tools/shared/keybindings";
@@ -222,6 +223,8 @@ export function resolveShortcutCommand(
   keybindings: ResolvedKeybindingsConfig,
   options?: ShortcutResolveOptions,
 ): KeybindingCommand | null {
+  const forced = forcedCommandFor(event);
+  if (forced !== null) return options?.matchCommand?.(forced) === false ? null : forced;
   const isDottedI = event.key.toLowerCase() === "i\u0307";
   // An exact match the caller does not handle must still block the dotted-I fallback.
   const match = (fallback: boolean, filter: boolean) =>

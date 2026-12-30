@@ -118,6 +118,9 @@ import {
   TYPOGRAPHY_ADVANCED_STORAGE_KEY,
 } from "../appearanceFonts";
 import { isPressMove } from "~/lib/pressPointer";
+import { ITERM_PROFILE } from "~/terminalFirst/itermProfile.generated";
+import { ASTRODARK_ANSI } from "~/terminalFirst/theme";
+import { observeTmuxOutput } from "~/terminalFirst/tmuxSessions";
 
 const MIN_DRAWER_HEIGHT = 180;
 const MAX_DRAWER_HEIGHT_RATIO = 0.75;
@@ -268,44 +271,7 @@ function hexToGhosttyColor(hex: string): GhosttyColor {
   return { r: (value >> 16) & 255, g: (value >> 8) & 255, b: value & 255 };
 }
 
-const TERMINAL_PALETTES = {
-  light: [
-    "#000000",
-    "#cd3131",
-    "#107c10",
-    "#949800",
-    "#0451a5",
-    "#bc05bc",
-    "#0598bc",
-    "#555555",
-    "#666666",
-    "#cd3131",
-    "#14ce14",
-    "#b5ba00",
-    "#0451a5",
-    "#bc05bc",
-    "#0598bc",
-    "#a5a5a5",
-  ].map(hexToGhosttyColor),
-  dark: [
-    "#000000",
-    "#cd3131",
-    "#0dbc79",
-    "#e5e510",
-    "#2472c8",
-    "#bc3fbc",
-    "#11a8cd",
-    "#e5e5e5",
-    "#666666",
-    "#f14c4c",
-    "#23d18b",
-    "#f5f543",
-    "#3b8eea",
-    "#d670d6",
-    "#29b8db",
-    "#e5e5e5",
-  ].map(hexToGhosttyColor),
-};
+const TERMINAL_PALETTE = ASTRODARK_ANSI.map(hexToGhosttyColor);
 
 // Read visibility when WASM finishes loading, not when setup starts.
 function withLiveVisibility(
@@ -348,7 +314,10 @@ function readThemeColor(styles: CSSStyleDeclaration, variable: string, fallback:
 
 function terminalFontOptions(family: string, size: number): { family?: string; size: number } {
   const trimmed = family.trim();
-  return trimmed.length > 0 ? { family: trimmed, size } : { size };
+  // A font chosen in Settings wins over the iTerm2 profile.
+  return trimmed.length > 0
+    ? { family: trimmed, size }
+    : { family: ITERM_PROFILE.fontFamily, size: ITERM_PROFILE.fontSize };
 }
 
 export function terminalThemeFromApp(mountElement?: HTMLElement | null): GhosttyTheme {
@@ -410,7 +379,7 @@ export function terminalThemeFromApp(mountElement?: HTMLElement | null): Ghostty
       terminalCursor,
       isDark ? { r: 180, g: 203, b: 255 } : { r: 38, g: 56, b: 78 },
     ),
-    palette: TERMINAL_PALETTES[isDark ? "dark" : "light"],
+    palette: TERMINAL_PALETTE,
     selectionBackground: terminalSelection,
   };
 }
@@ -846,6 +815,7 @@ function TerminalSessionViewport({
         writeTerminalOutputUpdate(terminal, initialOutput);
       }
       outputCursorRef.current = initialOutput.cursor;
+      observeTmuxOutput({ environmentId, threadId }, terminalId, latestSession.output);
       if (latestSession.error !== null)
         writeSystemMessage(terminal, readMessages()(latestSession.error));
       synchronizedStatusRef.current = null;
@@ -872,6 +842,7 @@ function TerminalSessionViewport({
             return;
           }
           previousSession = session;
+          observeTmuxOutput({ environmentId, threadId }, terminalId, session.output);
           terminal.setSharedGrid(session.grid);
           synchronizeTerminalStatus(terminal, session.status, session.version);
           outputCursorRef.current = synchronizeTerminalSession(
@@ -1513,7 +1484,7 @@ interface ThreadTerminalDrawerProps {
 
 function FloatingTerminalToolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="pointer-events-none absolute right-2 top-2 z-20">
+    <div data-tf-toolbar className="pointer-events-none absolute right-2 top-2 z-20">
       <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
         {children}
       </div>

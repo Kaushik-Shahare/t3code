@@ -28,6 +28,7 @@ import {
   threadFindTakesEscape,
   TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
 } from "./composerFocusRedirect";
+import { useTerminalFirstStore } from "../../terminalFirst/store";
 import { COMPOSER_SHORTCUT_COMMANDS, composerShortcutCommands } from "./composerShortcuts";
 
 /** Returning false lets the key through, except for cycling while a terminal owns focus. */
@@ -157,6 +158,8 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
   const pendingStops = useRef(new WeakSet<KeyboardEvent>());
   const deferEscapeStop = (event: KeyboardEvent, owner: Document) => {
     if (event.key !== "Escape") return false;
+    // Vim users press Escape by reflex; stopping a turn is Ctrl+C in normal mode instead.
+    if (useTerminalFirstStore.getState().vim) return true;
     if (
       event.defaultPrevented ||
       event.isComposing ||

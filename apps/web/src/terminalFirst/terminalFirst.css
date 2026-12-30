@@ -1,0 +1,246 @@
+/* Black canvas like iTerm2, with astrodark (this machine's Neovim theme) for the interface.
+   Blue: where you are. Green: running, or where typing goes. Yellow: needs you. Red: failed. */
+html[data-terminal-first] {
+  --radius: 4px;
+  --control-radius: 4px;
+  --font-sans: var(--tf-font), "SF Mono", Menlo, monospace;
+  --font-mono: var(--tf-font), "SF Mono", Menlo, monospace;
+  --tf-bar-height: 26px;
+  --tf-bar: #111317;
+  --tf-raised: #14161b;
+  --tf-selected: #26343f;
+  --tf-line: #23272f;
+  --tf-faint: #696c76;
+  --tf-muted: #8a8e99;
+  --tf-text: #adb0bb;
+  --tf-strong: #e0e0ee;
+  --tf-blue: #50a4e9;
+  --tf-green: #87c05f;
+  --tf-yellow: #dfab25;
+  --tf-red: #ff838b;
+  --tf-cyan: #4ac2b8;
+}
+html[data-terminal-first]:not(.wco) {
+  --workspace-topbar-height: 40px;
+}
+html[data-terminal-first] body {
+  background-image: none;
+}
+
+/* The sidebar redefines the tokens for itself, so both need them. */
+html[data-terminal-first][data-terminal-first].dark,
+html[data-terminal-first].dark [data-app-sidebar] {
+  --background: #000;
+  --app-chrome-background: #000;
+  --sidebar: #000;
+  --sidebar-stage-fade: #000;
+  --card: var(--tf-raised);
+  --popover: var(--tf-raised);
+  --surface-raised: var(--tf-raised);
+  --message-surface: var(--tf-raised);
+  --code-background: var(--tf-bar);
+  --muted: var(--tf-bar);
+  --secondary: var(--tf-bar);
+  --sidebar-control-surface: var(--tf-bar);
+  --accent: #1a1d23;
+  --sidebar-row-hover: #1a1d23;
+  --sidebar-row-active: #1a1d23;
+  --sidebar-row-selected: #1a1d23;
+  --foreground: var(--tf-text);
+  --card-foreground: var(--tf-text);
+  --popover-foreground: var(--tf-text);
+  --secondary-foreground: var(--tf-text);
+  --sidebar-foreground: var(--tf-text);
+  --code-foreground: var(--tf-text);
+  --accent-foreground: var(--tf-strong);
+  --message-foreground: var(--tf-strong);
+  --muted-foreground: var(--tf-muted);
+  --secondary-label: var(--tf-muted);
+  --icon-muted: var(--tf-muted);
+  --placeholder: var(--tf-muted);
+  --sidebar-muted-foreground: var(--tf-muted);
+  --border: var(--tf-line);
+  --sidebar-border: var(--tf-line);
+  --input: #3a3e47;
+  --primary: var(--tf-blue);
+  --primary-foreground: #000;
+  --ring: var(--tf-blue);
+  --info: var(--tf-blue);
+  --info-foreground: #5eb7ff;
+  --update: var(--tf-blue);
+  --update-foreground: #5eb7ff;
+  --message-action: var(--tf-text);
+  --message-action-foreground: #000;
+  --message-action-hover: var(--tf-strong);
+  --success: var(--tf-green);
+  --success-foreground: var(--tf-green);
+  --warning: var(--tf-yellow);
+  --warning-foreground: var(--tf-yellow);
+  --error: var(--tf-red);
+  --error-foreground: var(--tf-red);
+  --tool-error-icon: var(--tf-red);
+  --surface-grain: none;
+}
+html[data-terminal-first].dark [data-app-sidebar]:focus-within {
+  --sidebar-row-active: var(--tf-selected);
+}
+
+/* Terminals keep iTerm2's black whatever the app theme is. */
+html[data-terminal-first] [data-thread-terminal-drawer] {
+  --terminal-background: #000;
+  --terminal-foreground: #bbb;
+  --terminal-cursor: #bbb;
+  --terminal-selection-background: var(--tf-selected);
+}
+
+/* The tabs below replace the drawer toggle and the terminal's own buttons. */
+html[data-terminal-first] [data-panel-layout-controls] > span:has(.lucide-panel-bottom),
+html[data-terminal-first] [data-tf-toolbar],
+html[data-terminal-first] .sidebar-stage-backdrop {
+  display: none;
+}
+
+html[data-terminal-first]
+  :is(
+    [data-slot="composer-host"],
+    [data-chat-composer-main-surface],
+    [data-chat-composer-surface],
+    [data-user-message-bubble]
+  ),
+html[data-terminal-first] [data-slot="composer-shell"]::before,
+html[data-terminal-first] [data-chat-composer-actions] button.rounded-full {
+  border-radius: 4px;
+}
+html[data-terminal-first] [data-slot="composer-shell"] {
+  --chat-composer-contrast-outline: #3a3e47;
+}
+html[data-terminal-first] [data-slot="composer-shell"]:focus-within {
+  --chat-composer-contrast-outline: var(--tf-blue);
+}
+
+/* The section with focus has a blue line under its top bar, like an active split. */
+html[data-terminal-first] [data-chat-header]::after,
+html[data-terminal-first] [data-app-sidebar]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--workspace-topbar-height) - 1px);
+  z-index: 46;
+  height: 1px;
+  background: var(--tf-line);
+  pointer-events: none;
+}
+html[data-terminal-first] [data-chat-column]:focus-within [data-chat-header]::after,
+html[data-terminal-first] [data-app-sidebar]:focus-within::after {
+  background: var(--tf-blue);
+}
+html[data-terminal-first] [data-workspace-area] {
+  outline: none !important;
+}
+
+/* The bar spans the window, as tmux's does. The app ends above it. */
+html[data-terminal-first]:has([data-tf-status-line])
+  :is([data-slot="sidebar-wrapper"], [data-slot="sidebar-container"], [data-slot="sidebar-inset"]) {
+  max-height: calc(100dvh - var(--tf-bar-height));
+}
+[data-tf-status-line] {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 46;
+  display: flex;
+  height: var(--tf-bar-height);
+  background: var(--tf-bar);
+  color: var(--tf-muted);
+  font: 12px / var(--tf-bar-height) var(--font-mono);
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+[data-tf-mode] {
+  width: 80px;
+  flex-shrink: 0;
+  background: var(--tf-blue);
+  color: #000;
+  font-weight: 700;
+}
+[data-tf-mode="insert"],
+[data-tf-mode="terminal"] {
+  background: var(--tf-green);
+}
+[data-tf-mode="off"] {
+  background: transparent;
+  color: var(--tf-muted);
+}
+[data-tf-window] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  color: var(--tf-text);
+}
+[data-tf-window][data-started="false"] {
+  color: var(--tf-faint);
+}
+[data-tf-window]:hover {
+  background: #1a1d23;
+}
+[data-tf-window][aria-pressed="true"] {
+  background: var(--tf-selected);
+  color: var(--tf-strong);
+}
+[data-tf-dot] {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tf-green);
+}
+[data-tf-dot="idle"] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--tf-muted);
+}
+[data-tf-dot="attention"] {
+  background: var(--tf-yellow);
+}
+[data-tf-dot="failed"] {
+  background: var(--tf-red);
+}
+[data-tf-which-key] {
+  position: absolute;
+  inset: auto 0 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  column-gap: 16px;
+  border-top: 1px solid var(--tf-line);
+  background: var(--tf-raised);
+  padding: 10px 16px;
+  color: var(--tf-text);
+  font-size: 13px;
+}
+
+/* A full terminal is laid over the chat instead of replacing it, so the timeline underneath
+   never re-lays out and switching back is instant. */
+html[data-terminal-first] [data-chat-column] {
+  position: relative;
+  anchor-scope: --tf-chat;
+}
+html[data-terminal-first] [data-tf-chat] {
+  anchor-name: --tf-chat;
+}
+html[data-tf-layout="full"] [data-tf-drawer="open"] {
+  position: absolute;
+  inset: anchor(--tf-chat top) 0 anchor(--tf-chat bottom);
+  z-index: 45;
+}
+html[data-tf-layout="full"]
+  [data-tf-drawer="open"]
+  > div
+  > [data-thread-terminal-drawer][data-terminal-owner="drawer"] {
+  height: 100% !important;
+  border-top: 0;
+}
+html[data-tf-layout="full"] [data-tf-drawer="open"] .cursor-row-resize {
+  display: none;
+}
+/* Hidden, not removed: focus and shortcuts treat a covered chat as absent. */
+html[data-tf-layout="full"] [data-tf-chat]:has(~ [data-tf-drawer="open"]) {
+  visibility: hidden;
+}

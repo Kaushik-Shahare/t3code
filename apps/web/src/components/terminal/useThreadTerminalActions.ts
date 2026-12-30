@@ -9,11 +9,14 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { randomUUID } from "~/lib/utils";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
 import { useProject, useThreadWorkspace } from "../../state/entities";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope } from "../../state/session";
 import { terminalEnvironment } from "../../state/terminal";
 import { useKnownTerminalSessions } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../../terminalUiStateStore";
+import { tmuxAttachInput, tmuxSessionName } from "../../terminalFirst/tmux";
 import { closingTerminalIds, holdTerminalIdWhileClosing } from "./closingTerminals";
 import { isLegacyPlainWriteAbort, terminalInputWriter } from "./terminalInputWriter";
 
@@ -112,6 +115,29 @@ export function useThreadTerminalActions(threadRef: ScopedThreadRef | null) {
         ...(input.stopOnSettle !== undefined ? { stopOnSettle: input.stopOnSettle } : {}),
       },
     });
+    // The thread's one drawer terminal holds its tmux windows. Project scripts type their own
+    // command, and right-panel terminals stay plain shells.
+    const { terminalUiStateByThreadKey } = useTerminalUiStateStore.getState();
+    const drawer = selectThreadTerminalUiState(terminalUiStateByThreadKey, threadRef).terminalIds;
+    const interactive =
+      input.terminalId === undefined &&
+      input.stopOnSettle === undefined &&
+      drawer.length === 1 &&
+      drawer[0] === terminalId;
+    const windowsHost =
+      appAtomRegistry.get(serverEnvironment.configValueAtom(threadRef.environmentId))?.environment
+        .platform.os === "windows";
+    if (interactive && !windowsHost) {
+      const sessionName = tmuxSessionName({
+        projectTitle: project.title,
+        threadId: threadRef.threadId,
+        worktreePath: location.worktreePath,
+      });
+      void result.then((opened) => {
+        if (opened._tag === "Success")
+          void writeToTerminal(terminalId, tmuxAttachInput(sessionName), () => {});
+      });
+    }
     return { terminalId, result };
   };
 
